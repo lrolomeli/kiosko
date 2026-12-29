@@ -44,14 +44,23 @@ SELinux y red:
 
 ```bash
 ./deploy.sh            # construye, levanta y espera a que ambos servicios respondan
-./deploy.sh status     # estado de contenedores y comprobación de los puertos
+./deploy.sh status     # estado de contenedores y comprobación de los puertos (local y LAN)
 ./deploy.sh logs       # logs en vivo
-./deploy.sh update     # reconstruye imágenes (con --pull) y reinicia
+./deploy.sh update     # reconstruye imágenes (con --pull) y reinicia; no toca git
+./deploy.sh pull       # git pull --ff-only + reconstruir + reiniciar (código e imágenes)
 ./deploy.sh down       # detiene los contenedores; los datos no se tocan
 ./deploy.sh token      # imprime el token de acceso del panel
 ```
 
 La primera vez, `deploy.sh` crea `.env` (permisos 600) a partir de `.env.example`, genera un `ADMIN_TOKEN` aleatorio y lo imprime. También rellena `HOST_UID`/`HOST_GID` con tu usuario para que el contenedor pueda escribir `data/data.json` sin cambiar el dueño del archivo.
+
+`./deploy.sh pull` es la forma de actualizar el mini PC tras subir cambios al repositorio:
+
+- Comprueba que la carpeta sea un repo git con remoto `origin` y que la rama actual tenga upstream.
+- Si hay cambios locales sin commitear en archivos seguidos por git, se detiene y los lista sin tocar nada (`.env` y los respaldos ignorados no cuentan).
+- Ejecuta `git pull --ff-only` (nunca crea merges), muestra los commits nuevos y después reconstruye las imágenes y reinicia los servicios igual que `update`.
+- `./deploy.sh update` sigue existiendo para reconstruir sin hacer git pull (por ejemplo, tras cambiar solo el código de `server/app.py` que ya tienes en local).
+- Tras el pull no hay que tocar nada más: `dashboard/`, `admin/`, `nginx/` y `data/` están montados desde el repo; `pull` reconstruye la imagen de la API (donde va `server/app.py`) y recrea los contenedores para aplicar también cambios de `docker-compose.yml` o `.env`.
 
 Variables de `.env`:
 
