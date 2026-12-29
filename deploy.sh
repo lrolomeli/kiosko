@@ -18,7 +18,8 @@ Uso: ./deploy.sh [comando]
 
 Comandos:
   up (por defecto)  Construye y levanta el kiosko y el panel; espera a que respondan.
-  update            Reconstruye las imágenes y reinicia los servicios.
+  update            Reconstruye las imágenes (con --pull) y reinicia los servicios. No toca git.
+  pull              Hace git pull --ff-only y después reconstruye y reinicia (código + imágenes).
   down              Detiene y elimina los contenedores (los datos no se tocan).
   logs              Muestra los logs en vivo de ambos servicios.
   status            Estado de los contenedores y comprobación de los puertos locales.
@@ -242,6 +243,45 @@ cmd_update() {
   cmd_up_after_build
 }
 
+# Actualiza el código desde el remoto y vuelve a desplegar:
+#   git pull --ff-only  ->  build --pull  ->  up -d  ->  comprobaciones
+cmd_pull() {
+  need_docker
+  command -v git >/dev/null 2>&1 || fail "git no está instalado."
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "Esta carpeta no es un repositorio git."
+  git remote get-url origin >/dev/null 2>&1 || fail "No hay remoto 'origin' configurado."
+
+  local branch before after dirty
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  [[ "$branch" != "HEAD" ]] || fail "Estás en HEAD detached; cámbiate a una rama (por ejemplo main)."
+  git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1 ||
+    fail "La rama ${branch} no tiene upstream configurado (git branch --set-upstream-to=origin/${branch})."
+
+  # Solo se comprueban archivos seguidos por git: .env y los respaldos ignorados no estorban.
+  dirty="$(git status --porcelain --untracked-files=no)"
+  if [[ -n "$dirty" ]]; then
+    printf '%s\n' "$dirty" >&2
+    fail "Hay cambios locales sin commitear en archivos del repositorio. Haz commit, guárdalos o descártalos antes de ./deploy.sh pull."
+  fi
+
+  before="$(git rev-parse --short HEAD)"
+  info "Trayendo cambios con git pull --ff-only (${branch})…"
+  git pull --ff-only || fail "git pull --ff-only falló. No se reconstruyó nada; revisa el estado de la rama."
+  after="$(git rev-parse --short HEAD)"
+
+  if [[ "$before" == "$after" ]]; then
+    info "Sin commits nuevos (${after})."
+  else
+    info "Código actualizado: ${before} -> ${after}"
+    git --no-pager log --oneline "${before}..${after}" | sed 's/^/    /' || true
+  fi
+
+  ensure_env
+  info "Reconstruyendo imágenes…"
+  "${COMPOSE[@]}" build --pull
+  cmd_up_after_build
+}
+
 cmd_up_after_build() {
   ensure_env
   local kiosk_port admin_port kiosk_bind admin_bind auth
@@ -338,6 +378,9 @@ case "${1:-up}" in
     ;;
   update)
     cmd_update
+    ;;
+  pull)
+    cmd_pull
     ;;
   down | stop)
     cmd_down
