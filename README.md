@@ -2,7 +2,7 @@
 
 Dashboard personal para un monitor 1080p (16:9) en modo kiosco, con un panel de configuración aparte. Todo corre en local con Docker: HTML, CSS y JavaScript puro, sin frameworks ni peticiones externas.
 
-- **Dashboard** (`http://127.0.0.1:8088/` en el mini PC · `http://<IP-del-miniPC>:8088/` en la LAN): solo lectura y **siempre en una sola pantalla, sin scroll**. Diseño propio «Editorial Nocturno»: reloj 24 h, fecha en español, enfoque del día, pendientes, meta activa en un anillo orbital, rutina del día con su hora y alimentación en dos secciones: **Horario** (eventos con hora en una ruta de dos carriles, p. ej. el paseo y las comidas de los perros) y **Platillos** (menú completo del día, sin hora). Se ajusta solo para que todo el contenido quepa.
+- **Dashboard** (`http://127.0.0.1:8088/` en el mini PC · `http://<IP-del-miniPC>:8088/` en la LAN): solo lectura y **siempre en una sola pantalla, sin scroll**. Diseño propio «Editorial Nocturno»: reloj 24 h, fecha en español, **rutina del día en la cabecera** con su hora, meta activa en un anillo orbital, **Platillo de ahora** (un solo platillo según la franja horaria), pendientes y **Horario** (línea de tiempo de dos carriles con los eventos que tienen hora: estudio, paseo y comidas de los perros, práctica de piano…). Se ajusta solo para que todo el contenido quepa.
 - **Panel de configuración** (`http://127.0.0.1:8791/` · `http://<IP-del-miniPC>:8791/` en la LAN): edita todos los campos de `data.json` desde el navegador, pensado para móvil y escritorio. En la LAN pide el token; además lo puedes publicar con un túnel de Cloudflare Zero Trust.
 - **Fuente de verdad**: `data/data.json`. Las escrituras son atómicas y dejan una copia en `data/data.json.bak`.
 
@@ -128,12 +128,11 @@ cloudflared tunnel run <nombre-del-túnel>
 ## Panel de configuración
 
 - **Acceso:** token de `.env` (si `ADMIN_AUTH=on`). La sesión es una cookie `HttpOnly` firmada que dura 30 días. Hay una pequeña espera tras cada intento fallido.
-- **Hoy:** checks rápidos de pendientes y comidas; se guardan al instante. Ideal desde el móvil.
-- **Enfoque:** texto del encabezado del kiosko.
+- **Hoy:** checks rápidos de pendientes y de comidas/eventos; se guardan al instante. Ideal desde el móvil.
 - **Pendientes:** tarea, prioridad (alta/media/baja) y hecho. Los pendientes **no** se reinician por día.
 - **Metas:** título, plazo, progreso (0–100 %, con deslizador), fecha de inicio opcional y duración en días. El kiosko muestra "Día X de N" mientras esté dentro del plazo, "Empieza mañana" el día anterior al inicio y "Plazo concluido" al terminar.
-- **Rutina:** hora de la rutina (opcional, se muestra como «A las HH:MM» en el kiosko) y texto de cada día de la semana. El kiosko elige el día automáticamente.
-- **Dieta:** nombre, hora (opcional), tipo `persona` o `mascotas`, detalle y "Hecha hoy". El kiosko los reparte así: **con hora** → sección «Horario» (línea de tiempo de dos carriles: personas en carril sólido, mascotas en carril discontinuo ámbar con huella, etiqueta y veladura cálida); **sin hora y tipo persona** → sección «Platillos» (menú del día, con el detalle completo); **sin hora y tipo mascotas** → «Horario», dentro del grupo «Sin hora fija».
+- **Rutina:** hora de la rutina (opcional; se muestra como «A las HH:MM» en la cabecera del kiosko) y texto de cada día de la semana. El kiosko elige el día automáticamente.
+- **Comidas y eventos** (antes «Dieta»): nombre, hora (opcional), tipo `persona` o `mascotas`, detalle y "Hecha hoy". El kiosko los reparte así: **con hora** → «Horario» (solo se muestran hora y nombre; el detalle queda guardado aquí); **sin hora y tipo persona** → candidatos a «Platillo de ahora»; **sin hora y tipo mascotas** → «Horario», dentro del grupo «Sin hora fija».
 
 Detalles de guardado:
 
@@ -148,29 +147,29 @@ Detalles de guardado:
 
 - Tema tinta casi negra con un único acento ámbar y tipografías editoriales empaquetadas en `dashboard/fonts/` (Instrument Serif, Manrope y JetBrains Mono; licencias SIL OFL incluidas). Se sirven desde el propio contenedor: cero peticiones externas y funciona sin internet.
 - Reloj serif gigante cuyas cifras hacen un giro breve al cambiar de minuto; debajo, fecha en versalitas y el número de día del año.
-- Enfoque del día como titular; meta activa en un anillo orbital con porcentaje central, arco animado, punto luminoso y chip de día; rutina como bloque póster con el día en marca de agua y la hora de la rutina («A las 11:30») a la derecha del encabezado; pendientes en lista numerada con filetes finos.
-- **Horario:** línea de tiempo de dos carriles para lo que tiene hora fija. Personas = línea sólida con estaciones circulares; mascotas = línea discontinua ámbar con nodos de huella, etiqueta `MASCOTAS` y veladura cálida. Un marcador `AHORA · HH:MM` se coloca entre eventos según la hora local (con franjas reservadas arriba y abajo; si el hueco es muy estrecho se queda en línea para no tapar texto) y los eventos ya pasados atenúan su hora. Las mascotas sin hora se agrupan en «Sin hora fija».
-- **Platillos:** sección propia para las comidas de persona sin hora, como menú del día en una cuadrícula 2×2 con filetes finos: nombre en serif, detalle completo y marca de hecho. Contadores en formato `0 / 3` (Horario) y `0 / 4` (Platillos). Las dos secciones comparten la banda bajo la rutina, separadas por una línea vertical.
+- **Cabecera:** reloj serif gigante a la izquierda; a la derecha, la **rutina del día** ocupando el lugar del antiguo enfoque: `01 RUTINA · Martes` con el día en cursiva ámbar, `A LAS 11:30` a la derecha y el texto de la rutina en serif grande. Debajo, la fecha en versalitas y el número de día del año.
+- **Columna izquierda:** `02 Meta activa` en anillo orbital con porcentaje central, arco animado, punto luminoso y chip de día; `03 Platillo de ahora` justo debajo, con un solo platillo (nombre en serif, detalle completo, marca de hecho) y su franja horaria a la derecha del encabezado; `04 Pendientes` en lista numerada con filetes finos.
+- **Platillo de ahora:** se elige por la hora local. Desayuno 06:00–11:59, Comida 12:00–16:59, Colación 17:00–19:29 y Cena 19:30–05:59 (cubre la madrugada). Se empareja por nombre (sin distinguir acentos ni mayúsculas); si ningún platillo usa esos nombres, se asignan por orden a las cuatro franjas. Si falta el platillo de la franja actual se muestra «Sin platillo para esta hora». Cambia solo al cruzar cada límite.
+- **05 Horario:** línea de tiempo de dos carriles para lo que tiene hora fija y ocupa toda la columna derecha. Personas = línea sólida con estaciones circulares; mascotas = línea discontinua ámbar con nodos de huella, etiqueta `MASCOTAS` y veladura cálida. **Solo muestra hora y nombre** (sin descripciones). Un marcador `AHORA · HH:MM` se coloca entre eventos según la hora local (con franjas reservadas arriba y abajo; si el hueco es muy estrecho se queda en línea para no tapar texto) y los eventos ya pasados atenúan su hora. Contador en formato `0 / 5`. Las mascotas sin hora se agrupan en «Sin hora fija».
 - **Fondo vivo:** tres halos ámbar que derivan muy despacio, grano fino y viñeta, todo con CSS; el fondo sigue siendo ~95 % oscuro. Respeta `prefers-reduced-motion`.
 
 **Siempre todo en una sola pantalla (sin scroll, ni interno)**
 
-- No hay `overflow: auto` en ninguna lista ni texto truncado: enfoque, tareas, detalles y rutina se muestran completos. El marcador «ahora» es una capa absoluta con franjas reservadas y no participa en la medición.
-- **Cada zona se adapta por su cuenta, sin tocar las demás:**
-  - **Horario** tiene su propio factor `--fit-meal`; **Platillos** el suyo (`--fit-dish`). El ancho de sus columnas y sus tipografías no dependen de cuántos pendientes o metas haya, ni del ajuste global: si se añaden más eventos o más platillos, cada sección se compacta sola con su suelo de legibilidad.
-  - **Pendientes y metas** se adaptan en la columna izquierda: metas con niveles (1 anillo grande, 2 medianos, 3 mini, 4+ filas compactas con anillo mínimo de 56 px) y su factor `--fit-meta`; pendientes con `--fit-pend`, luego dos columnas dentro de su bloque (`is-split`) y, si aún no caben, compactando las metas.
-- **Red de seguridad global.** Si desborda algo fuera de esas zonas (un enfoque o una rutina mucho más largos) o se agotan los ajustes locales con volúmenes altos, entra el modo denso con el factor global `--fit`, que comprime cabecera, rutina, espaciados y columna izquierda. Horario y Platillos conservan su estilo y tamaño (solo cambia su posición vertical); si el que desborda es su propio contenido, actúa su ajuste local.
+- No hay `overflow: auto` en ninguna lista ni texto truncado: tareas, platillo del momento, eventos y rutina se muestran completos (en Horario solo faltan las descripciones, por diseño). El marcador «ahora» es una capa absoluta con franjas reservadas y no participa en la medición.
+- **Cada zona se adapta por su cuenta:**
+  - **Horario** tiene su propio factor `--fit-meal`; su ancho y sus tipografías no dependen de cuántos pendientes o metas haya ni del ajuste global. Si se añaden más eventos, el timeline se compacta solo con su suelo de legibilidad.
+  - **Columna izquierda** (metas, Platillo de ahora y pendientes): metas con niveles (1 anillo grande, 2 medianos, 3 mini, 4+ filas compactas con anillo mínimo de 56 px) y su factor `--fit-meta`; platillo con su factor `--fit-plato`; pendientes con `--fit-pend`, luego dos columnas dentro de su bloque (`is-split`) y, si aún no caben, compactando metas y platillo para ceder espacio.
+- **Red de seguridad global.** Si desborda algo fuera de esas zonas (una rutina mucho más larga) o se agotan los ajustes locales con volúmenes altos, entra el modo denso con el factor global `--fit`, que comprime cabecera/rutina, espaciados y columna izquierda. Horario conserva su estilo y tamaño (solo cambia su posición vertical) y los anchos de columna no cambian.
 - **Capacidad probada** (capturas revisadas en 1920×1080 y 1280×720):
-  - Matriz de 0–10 pendientes × 0–4 metas con la dieta real: 30/30 combinaciones caben sin recortes en ambos tamaños y con Horario/Platillos idénticos. En 1080p todas se resuelven solo con ajuste local; en 720p, 25 de 30 (las 5 más cargadas, 8–10 pendientes con 3–4 metas, usan la red global sin dejar nada fuera).
-  - Platillos: de 0 a 8 platillos con 3 eventos con hora caben a tamaño completo en ambos tamaños.
-  - Horario: de 0 a 7 eventos con hora (más 4 platillos) caben en ambos tamaños; con 5 eventos el ajuste local baja a 0.92 en 720p y con 7 a 0.64 en 720p / 0.92 en 1080p.
-  - Caso mixto de 7 eventos con hora + 2 mascotas sin hora + 5 platillos: cabe en ambos tamaños.
+  - Matriz de 0–10 pendientes × 0–4 metas con la vista real: 30/30 combinaciones caben sin recortes en ambos tamaños y con Horario idéntico. En 1080p todas se resuelven solo con ajuste local de la columna izquierda; en 720p, 19 de 30 (las 11 más cargadas, 6–10 pendientes con 2–4 metas, usan la red global y el platillo se compacta localmente si hace falta) sin dejar nada fuera.
+  - Horario: los 5 eventos habituales caben a tamaño completo en ambos tamaños; añadiendo un 6.º evento (p. ej. una llamada a las 21:00) también caben a tamaño completo. Con más eventos se activa `--fit-meal` automáticamente.
+  - Rutina: los 7 textos de día caben en una línea en 1080p y en 720p (incluido el viernes, el más largo) con la cabecera a tamaño completo.
 - Los textos conservan tamaños mínimos legibles: el ajuste sacrifica aire y decoración antes que tamaño de letra.
 
 **Datos y comportamiento**
 
 - Carga `./data.json?t=<timestamp>` cada 60 s con `cache: 'no-store'`, timeout de 5 s y sin peticiones solapadas. Si falla, conserva el último estado válido y muestra el aviso "Datos sin actualizar · última lectura HH:MM" junto a la fecha; si nunca hubo datos, muestra "Sin conexión con los datos". Si la respuesta no cambió, no se redibuja (solo se recalcula la geometría).
-- Reloj y fecha se actualizan cada segundo en el navegador; el día efectivo para comidas y rutina viene del servidor (`_hoy`), así que el reinicio no depende del reloj del kiosko.
+- Reloj y fecha se actualizan cada segundo en el navegador; el día efectivo para comidas y rutina viene del servidor (`_hoy`), así que el reinicio no depende del reloj del kiosko. En cada cambio de minuto se recalcula el marcador «ahora» y el Platillo de ahora (así cambia solo al cruzar cada franja horaria).
 - **Pixel shift:** el contenedor se desplaza entre −4 y +4 px cada 3–4 minutos. El `body` tiene 10 px de margen, así que nunca se recortan bordes ni aparece scroll.
 - **Botón de recarga:** oculto hasta pasar el ratón por el panel; fuerza una lectura inmediata.
 - Un solo `setInterval` por propósito, listeners por delegación y render con `textContent`/`replaceChildren`: sin fugas tras horas abierto.
@@ -215,7 +214,6 @@ Detección automática del entorno:
 
 ```jsonc
 {
-  "enfoque_del_dia": "…",
   "pendientes": [
     { "id": "p-…", "tarea": "…", "prioridad": "alta|media|baja", "hecho": false }
   ],
@@ -231,13 +229,17 @@ Detección automática del entorno:
       "tipo": "persona", "hecho": false, "fecha_hecho": null },
     { "id": "d-perros-paseo", "comida": "Paseo de perros", "hora": "09:30",
       "detalle": "Sacar a pasear a los perros", "tipo": "mascotas",
+      "hecho": false, "fecha_hecho": null },
+    { "id": "d-estudio", "comida": "Estudio", "hora": "16:00",
+      "detalle": "Curso de entrevistas full stack", "tipo": "persona",
       "hecho": false, "fecha_hecho": null }
   ]
 }
 ```
 
-- `fecha_hecho` es la que manda para las comidas: `null` = pendiente; una fecha distinta de hoy = pendiente; hoy = hecha.
-- Cómo se coloca cada elemento de `dieta` en el kiosko: con `hora` → **Horario**; sin `hora` y `tipo: "persona"` → **Platillos**; sin `hora` y `tipo: "mascotas"` → **Horario · Sin hora fija**. `hora` vacía (`""`) significa sin hora fija.
+- `fecha_hecho` es la que manda para las comidas y eventos: `null` = pendiente; una fecha distinta de hoy = pendiente; hoy = hecha.
+- Cómo se coloca cada elemento de `dieta` en el kiosko: con `hora` → **Horario** (se muestra solo hora y nombre); sin `hora` y `tipo: "persona"` → candidato a **Platillo de ahora** (se muestra uno según la franja horaria); sin `hora` y `tipo: "mascotas"` → **Horario · Sin hora fija**. `hora` vacía (`""`) significa sin hora fija.
+- El campo `enfoque_del_dia` ya no existe: la cabecera la ocupa la rutina. Si un cliente antiguo lo envía, la API lo ignora.
 - Las claves de `rutina` van sin acento (`miercoles`, `sabado`).
 - `hora_rutina` es opcional (`HH:MM` o vacío). Si está vacía, el kiosko no muestra la hora junto a la rutina.
 - La API añade `_hoy` y `_resumen` solo en las respuestas; no se guardan en disco.

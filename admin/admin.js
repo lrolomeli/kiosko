@@ -23,11 +23,10 @@
   ];
   const TABS = [
     { id: 'hoy', label: 'Hoy' },
-    { id: 'enfoque', label: 'Enfoque' },
     { id: 'pendientes', label: 'Pendientes' },
     { id: 'metas', label: 'Metas' },
     { id: 'rutina', label: 'Rutina' },
-    { id: 'dieta', label: 'Dieta' },
+    { id: 'dieta', label: 'Comidas y eventos' },
   ];
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -137,7 +136,6 @@
     const pendientes = Array.isArray(data.pendientes) ? data.pendientes : [];
 
     state.model = {
-      enfoque_del_dia: typeof data.enfoque_del_dia === 'string' ? data.enfoque_del_dia : '',
       pendientes: pendientes
         .filter((p) => p && typeof p === 'object')
         .map((p) => ({
@@ -187,7 +185,6 @@
   function serializeModel() {
     const m = state.model;
     return {
-      enfoque_del_dia: m.enfoque_del_dia,
       pendientes: m.pendientes.map((p) => ({
         id: p.id || undefined,
         tarea: p.tarea,
@@ -218,7 +215,6 @@
 
   function validateModel() {
     const m = state.model;
-    if (m.enfoque_del_dia.length > 500) return 'El enfoque no puede pasar de 500 caracteres.';
     if (m.hora_rutina && !TIME_RE.test(m.hora_rutina)) return 'Hora de la rutina: usa el formato HH:MM o déjala vacía.';
     for (let i = 0; i < m.pendientes.length; i += 1) {
       if (!m.pendientes[i].tarea.trim()) return `Pendiente ${i + 1}: escribe la tarea.`;
@@ -366,7 +362,7 @@
       {},
       sectionHead(
         'Check de hoy',
-        'Marca lo que ya hiciste. Las comidas se reinician solas cada día a medianoche; los pendientes siguen marcados hasta que los completes. Se guarda al instante.'
+        'Marca lo que ya hiciste. Las comidas y eventos se reinician solos cada día a medianoche; los pendientes siguen marcados hasta que los completes. Se guarda al instante.'
       ),
       h(
         'div',
@@ -380,32 +376,8 @@
         h(
           'div',
           { class: 'panel' },
-          h('h3', {}, `Comidas de hoy · ${dietDone} de ${m.dieta.length}`),
+          h('h3', {}, `Comidas y eventos · ${dietDone} de ${m.dieta.length}`),
           h('div', { class: 'check-list' }, dietRows)
-        )
-      )
-    );
-  }
-
-  function renderEnfoque() {
-    return h(
-      'section',
-      {},
-      sectionHead('Enfoque del día', 'Es la frase que aparece en el encabezado del kiosko. Cámbiala cuando quieras.'),
-      h(
-        'div',
-        { class: 'single-card' },
-        h(
-          'label',
-          { class: 'field' },
-          'Enfoque',
-          h('textarea', {
-            'data-bind': 'enfoque',
-            maxlength: 500,
-            rows: 3,
-            placeholder: '¿En qué te vas a enfocar hoy?',
-            value: state.model.enfoque_del_dia,
-          })
         )
       )
     );
@@ -605,7 +577,7 @@
       {},
       sectionHead(
         'Rutina semanal',
-        'El kiosko elige automáticamente el día actual. Define la hora de la rutina (se muestra como «A las HH:MM» junto al bloque de rutina) y escribe el entrenamiento o descanso de cada día.'
+        'El kiosko elige automáticamente el día actual y muestra la rutina en el encabezado. Define su hora («A las HH:MM») y escribe el entrenamiento o descanso de cada día.'
       ),
       h(
         'div',
@@ -648,10 +620,10 @@
       'section',
       {},
       sectionHead(
-        'Alimentación',
-        'Así se reparten en el kiosko: con hora → «Horario» (línea de tiempo; las mascotas van por su carril con huella y etiqueta). Sin hora y tipo Persona → «Platillos» (menú completo del día). Sin hora y tipo Mascotas → «Horario · Sin hora fija». "Hecha hoy" se borra sola cada día.'
+        'Alimentación y eventos',
+        'Con hora → «Horario» (solo se muestra la hora y el nombre; el detalle queda aquí). Sin hora y tipo Persona → «Platillo de ahora»: se muestra uno a la vez según la hora, con el nombre Desayuno (06:00–11:59), Comida (12:00–16:59), Colación (17:00–19:29) o Cena (19:30–05:59). Sin hora y tipo Mascotas → «Horario · Sin hora fija». "Hecha hoy" se borra sola cada día.'
       ),
-      addButton('add-diet', '+ Añadir comida'),
+      addButton('add-diet', '+ Añadir comida o evento'),
       sorted.length
         ? sorted.map(({ item: d, index: i }) => {
             const pets = d.tipo === 'mascotas';
@@ -666,10 +638,10 @@
                 h(
                   'span',
                   { class: 'item-card__num' },
-                  `Comida ${i + 1}`,
+                  `Comida o evento ${i + 1}`,
                   pets ? h('span', { class: 'pill pill--pets' }, 'Mascotas') : null
                 ),
-                deleteButton('dieta', i, `Eliminar comida ${i + 1}`)
+                deleteButton('dieta', i, `Eliminar elemento ${i + 1}`)
               ),
               h(
                 'div',
@@ -737,14 +709,12 @@
               )
             );
           })
-        : [emptyNote('No hay comidas registradas. Añade la primera con el botón de arriba.')]
+        : [emptyNote('No hay comidas ni eventos. Añade el primero con el botón de arriba.')]
     );
   }
 
   function renderView() {
     switch (state.view) {
-      case 'enfoque':
-        return renderEnfoque();
       case 'pendientes':
         return renderPendientes();
       case 'metas':
@@ -828,9 +798,6 @@
         item.hecho = checked;
         changed = true;
       }
-    } else if (bind === 'enfoque') {
-      m.enfoque_del_dia = target.value;
-      changed = true;
     } else if (bind === 'hora_rutina') {
       m.hora_rutina = TIME_RE.test(target.value) ? target.value : '';
       changed = true;

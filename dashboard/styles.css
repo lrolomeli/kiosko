@@ -97,13 +97,11 @@ body {
   --s-label: max(9.5px, calc(clamp(10.5px, 1.3vh, 13.5px) * var(--fit)));
   --s-count: max(10px, calc(clamp(11px, 1.3vh, 13.5px) * var(--fit)));
   --s-small: max(9.5px, calc(clamp(10px, 1.15vh, 12.5px) * var(--fit)));
-  --s-focus: max(18px, calc(clamp(24px, 3.8vh, 42px) * var(--fit)));
+  --s-headline: max(18px, calc(clamp(24px, 3.8vh, 42px) * var(--fit)));
   --s-goal-title: max(17px, calc(clamp(22px, 3vh, 36px) * var(--fit)));
   --s-goal-pct: max(19px, calc(clamp(25px, 3.6vh, 44px) * var(--fit)));
   --s-meta: max(11px, calc(clamp(12px, 1.5vh, 16.5px) * var(--fit)));
   --s-pending: max(14px, calc(clamp(16px, 2.08vh, 23px) * var(--fit)));
-  --s-routine: max(18px, calc(clamp(23px, 3.3vh, 39px) * var(--fit)));
-  --s-ghost: calc(clamp(84px, 16.5vh, 194px) * var(--fit));
   --s-meal: max(13.5px, calc(clamp(15.5px, 2.05vh, 23px) * var(--fit)));
   --s-detail: max(11.5px, calc(clamp(13px, 1.56vh, 17.5px) * var(--fit)));
   --s-mono: max(11px, calc(clamp(12.5px, 1.55vh, 17.5px) * var(--fit)));
@@ -227,7 +225,7 @@ body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
-    "clock focus"
+    "clock routine"
     "dateline dateline";
   align-items: end;
   column-gap: clamp(24px, 4.4vw, 80px);
@@ -353,16 +351,17 @@ body {
   opacity: 1;
 }
 
-.masthead__focus {
-  grid-area: focus;
+/* Rutina en la cabecera (ocupa el lugar del antiguo enfoque) */
+.masthead__routine {
+  grid-area: routine;
   align-self: end;
   min-width: 0;
-  padding-left: calc(clamp(16px, 1.7vw, 30px) * var(--fit));
+  padding-left: clamp(16px, 1.7vw, 30px);
   border-left: 1px solid var(--line-strong);
   position: relative;
 }
 
-.masthead__focus::before {
+.masthead__routine::before {
   content: "";
   position: absolute;
   left: -1px;
@@ -372,15 +371,19 @@ body {
   background: var(--accent);
 }
 
-.masthead__focus .label {
+.masthead__routine-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
   margin-bottom: calc(clamp(4px, 0.8vh, 10px) * var(--fit));
 }
 
-.focus {
+.headline {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: var(--s-focus);
+  font-size: var(--s-headline);
   line-height: 1.08;
   letter-spacing: -0.004em;
   color: var(--text);
@@ -388,7 +391,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.focus.is-empty {
+.headline.is-empty {
   color: var(--dim);
   font-style: italic;
 }
@@ -857,43 +860,8 @@ body {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Rutina: bloque póster                                                      */
+/* Rutina en la cabecera: día en cursiva ámbar y hora «A las HH:MM»          */
 /* -------------------------------------------------------------------------- */
-
-.block--routine {
-  flex: none;
-  min-height: 0;
-}
-
-.routine__veil {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.routine__ghost {
-  position: absolute;
-  right: -0.04em;
-  top: -0.3em;
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: var(--s-ghost);
-  line-height: 0.9;
-  letter-spacing: -0.02em;
-  color: rgba(255, 180, 84, 0.075);
-  white-space: nowrap;
-  -webkit-mask-image: linear-gradient(100deg, transparent 0%, #000 42%);
-  mask-image: linear-gradient(100deg, transparent 0%, #000 42%);
-}
-
-.block--routine .block__head {
-  position: relative;
-  z-index: 1;
-  margin-bottom: calc(var(--head-mb) * 0.55);
-}
 
 .routine__day {
   font-family: var(--serif);
@@ -906,11 +874,11 @@ body {
   color: var(--accent);
 }
 
-/* Hora de la rutina: "A LAS 11:30" a la derecha del encabezado de rutina */
 .routine__time {
   display: inline-flex;
   align-items: baseline;
   gap: 0.55em;
+  flex: none;
   font-family: var(--mono);
   font-size: var(--s-meta);
   font-weight: 600;
@@ -931,43 +899,10 @@ body {
   color: var(--muted);
 }
 
-.routine {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  max-width: 96%;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: var(--s-routine);
-  line-height: 1.12;
-  letter-spacing: -0.002em;
-  color: var(--text);
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-}
-
-.routine.is-empty {
-  color: var(--dim);
-  font-style: italic;
-}
-
 /* -------------------------------------------------------------------------- */
-/* Agenda: Horario (eventos con hora) + Platillos (menú sin hora)             */
+/* Horario: línea de tiempo de dos carriles (solo eventos con hora fija)      */
 /* -------------------------------------------------------------------------- */
 
-.agenda {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  margin-top: calc(clamp(10px, 1.6vh, 20px) * var(--fit));
-  padding-top: calc(clamp(9px, 1.5vh, 18px) * var(--fit));
-  border-top: 1px solid var(--line);
-}
-
-/* Horario: línea de tiempo de dos carriles, solo para eventos con hora fija.
-   Su tamaño no depende del ajuste global ni de pendientes/metas: usa --fit-meal. */
 .block--diet {
   --fit-meal: 1;
   --meal-scale: var(--fit-meal);
@@ -975,25 +910,29 @@ body {
   --s-detail: max(10.5px, calc(clamp(13px, 1.56vh, 17.5px) * var(--meal-scale)));
   --s-mono: max(10px, calc(clamp(12.5px, 1.55vh, 17.5px) * var(--meal-scale)));
   --row-pad-meal: calc(clamp(5px, 0.85vh, 11px) * var(--meal-scale));
+  --s-tag: max(9px, calc(clamp(10px, 1.15vh, 12.5px) * var(--meal-scale) * 0.92));
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  padding-right: clamp(14px, 1.5vw, 28px);
 }
 
-.block__head--diet,
-.block__head--dishes {
-  justify-content: space-between;
-  margin-bottom: calc(var(--head-mb) * 0.55);
+.block__head--diet {
+  justify-content: flex-start;
+  margin-bottom: var(--head-mb);
+}
+
+.block__head--diet .count {
+  flex: none;
 }
 
 .legend {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: calc(clamp(4px, 0.5vh, 8px) * var(--fit)) calc(clamp(10px, 1vw, 18px) * var(--fit));
-  margin: 0 0 calc(var(--head-mb) * 0.7);
+  gap: clamp(10px, 1vw, 18px);
+  margin-left: auto;
+  margin-right: clamp(10px, 1.2vw, 22px);
   font-family: var(--sans);
   font-size: var(--s-label);
   font-weight: 650;
@@ -1210,7 +1149,7 @@ body {
   background: rgba(255, 180, 84, 0.07);
   color: var(--accent);
   font-family: var(--sans);
-  font-size: max(9px, calc(var(--s-small) * 0.92));
+  font-size: var(--s-tag);
   font-weight: 750;
   letter-spacing: 0.13em;
   line-height: 1.3;
@@ -1296,7 +1235,7 @@ body {
   background: #0b0d11;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: var(--s-small);
+  font-size: var(--s-tag);
   font-weight: 600;
   letter-spacing: 0.1em;
   line-height: 1.35;
@@ -1346,7 +1285,7 @@ body {
 .untimed__label {
   margin-bottom: calc(clamp(2px, 0.4vh, 5px) * var(--fit));
   font-family: var(--mono);
-  font-size: var(--s-small);
+  font-size: var(--s-tag);
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1406,52 +1345,31 @@ body {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Platillos: menú completo del día (sin hora), con su propio --fit-dish      */
+/* Platillo de ahora: uno solo según la franja horaria, bajo Meta activa      */
 /* -------------------------------------------------------------------------- */
 
-.block--dishes {
-  --fit-dish: 1;
-  /* Solo su propio factor: los platillos no se encogen porque haya más pendientes o metas */
-  --dish-scale: var(--fit-dish);
-  --s-dish-name: max(15px, calc(clamp(21px, 2.9vh, 34px) * var(--dish-scale)));
-  --s-dish-detail: max(11.5px, calc(clamp(13px, 1.55vh, 17.5px) * var(--dish-scale)));
-  --dish-pad: calc(clamp(6px, 1.05vh, 13px) * var(--dish-scale));
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+.block--dish-now {
+  --fit-plato: 1;
+  /* Solo su propio factor: el platillo no se encoge porque haya más pendientes o metas */
+  --plato-scale: var(--fit-plato);
+  --s-dish-name: max(15px, calc(clamp(21px, 2.9vh, 34px) * var(--plato-scale)));
+  --s-dish-detail: max(11.5px, calc(clamp(13px, 1.55vh, 17.5px) * var(--plato-scale)));
+  --dish-pad: calc(clamp(3px, 0.55vh, 8px) * var(--plato-scale));
+  flex: none;
   min-width: 0;
-  padding-left: clamp(14px, 1.5vw, 28px);
-  border-left: 1px solid var(--line);
 }
 
-.dishes {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: calc(clamp(12px, 1.4vw, 24px) * var(--dish-scale));
-  grid-auto-rows: minmax(min-content, 1fr);
+.block--dish-now .block__head {
+  margin-bottom: calc(var(--head-mb) * 0.5);
 }
 
-/* Con uno o dos platillos no hace falta estirar filas: se centran en su columna */
-.dishes[data-count="1"],
-.dishes[data-count="2"] {
-  grid-auto-rows: auto;
-  align-content: center;
-}
-
-.dish {
+.dish-now {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 0.42em;
   align-items: start;
-  align-content: center;
   min-width: 0;
-  padding: var(--dish-pad) 0;
-  border-top: 1px solid var(--line);
+  padding-top: var(--dish-pad);
   font-size: var(--s-dish-name);
 }
 
@@ -1473,14 +1391,14 @@ body {
   height: 68%;
 }
 
-.dish__body {
+.dish-now__body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(clamp(2px, 0.5vh, 6px) * var(--dish-scale));
+  gap: calc(clamp(2px, 0.5vh, 6px) * var(--plato-scale));
 }
 
-.dish__name {
+.dish-now__name {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
@@ -1491,7 +1409,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.dish__detail {
+.dish-now__detail {
   margin: 0;
   font-family: var(--sans);
   font-weight: 450;
@@ -1502,25 +1420,21 @@ body {
   text-wrap: pretty;
 }
 
-.dish.is-done .dish__mark {
+.dish-now.is-done .dish__mark {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
 
-.dish.is-done .dish__name {
+.dish-now.is-done .dish-now__name {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-thickness: 0.06em;
   text-decoration-color: rgba(177, 170, 156, 0.7);
 }
 
-.dish.is-done .dish__detail {
+.dish-now.is-done .dish-now__detail {
   opacity: 0.55;
-}
-
-.dishes .empty {
-  grid-column: 1 / -1;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1579,10 +1493,6 @@ body {
 .stage.is-measuring .meals--timed::after,
 .stage.is-measuring .now {
   display: none !important;
-}
-
-.stage.is-dense .routine__veil {
-  display: none;
 }
 
 .stage.is-dense .pending {
@@ -1658,11 +1568,6 @@ body {
 
 .stage.is-dense .block--diet.is-tight .meals--untimed .meal {
   padding: calc(var(--row-pad-meal) * 0.35) 0;
-}
-
-.stage.is-dense .agenda {
-  margin-top: calc(clamp(5px, 0.8vh, 10px) * var(--fit));
-  padding-top: calc(clamp(5px, 0.8vh, 10px) * var(--fit));
 }
 
 /* -------------------------------------------------------------------------- */

@@ -269,7 +269,6 @@ def normalize_document(raw: object, today: str) -> dict:
     if not isinstance(raw, dict):
         raise ValidationError("El documento debe ser un objeto JSON")
     return {
-        "enfoque_del_dia": as_text(raw.get("enfoque_del_dia"), "enfoque_del_dia", 500, required=False),
         "pendientes": normalize_pendientes(raw.get("pendientes", [])),
         "metas": normalize_metas(raw.get("metas", [])),
         "hora_rutina": as_optional_time(raw.get("hora_rutina", ""), "hora_rutina"),

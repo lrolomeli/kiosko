@@ -1,5 +1,4 @@
 {
-  "enfoque_del_dia": "Avanzar en el curso de entrevistas full stack y mantener horarios fijos",
   "pendientes": [
     {
       "id": "p-video-google-flow",
@@ -77,6 +76,24 @@
       "comida": "Colación",
       "hora": "",
       "detalle": "Verduras libres (todas las que pueda comer)",
+      "tipo": "persona",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-estudio",
+      "comida": "Estudio",
+      "hora": "16:00",
+      "detalle": "Curso de entrevistas full stack",
+      "tipo": "persona",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-piano",
+      "comida": "Práctica de piano",
+      "hora": "18:00",
+      "detalle": "Practicar la canción en piano",
       "tipo": "persona",
       "hecho": false,
       "fecha_hecho": null
