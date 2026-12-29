@@ -1,0 +1,211 @@
+# Kiosko
+
+Dashboard personal para un monitor 1080p (16:9) en modo kiosco, con un panel de configuración aparte. Todo corre en local con Docker: HTML, CSS y JavaScript puro, sin frameworks ni peticiones externas.
+
+- **Dashboard** (`http://127.0.0.1:8088/`): solo lectura y **siempre en una sola pantalla, sin scroll**. Diseño propio «Editorial Nocturno»: reloj 24 h, fecha en español, enfoque del día, pendientes, meta activa en un anillo orbital, rutina del día y alimentación como una ruta de dos carriles (personas y mascotas). Se ajusta solo para que todo el contenido quepa.
+- **Panel de configuración** (`http://127.0.0.1:8791/`): edita todos los campos de `data.json` desde el navegador, pensado para móvil y escritorio. Tú lo publicas con un túnel de Cloudflare Zero Trust.
+- **Fuente de verdad**: `data/data.json`. Las escrituras son atómicas y dejan una copia en `data/data.json.bak`.
+
+## Estructura
+
+```
+kiosko/
+├── dashboard/              Lo único que ve el kiosko (index.html, styles.css, app.js, fonts/)
+├── admin/                  Panel de configuración (index.html, admin.css, admin.js)
+├── server/                 API + panel + sesión: app.py (solo stdlib) y Dockerfile
+├── data/data.json          Fuente única de verdad
+├── nginx/default.conf      Nginx: sirve el dashboard y proxea /data.json a la API
+├── scripts/kiosk.sh        Lanza Chromium en modo kiosco (no instala autostart)
+├── scripts/display-pwr.sh  Enciende/apaga la pantalla a mano (sin temporizadores)
+├── docker-compose.yml      Servicios web (Nginx) y api (Python)
+├── .env.example            Plantilla de configuración
+├── deploy.sh               Despliegue rápido: up, update, down, logs, status, token
+└── README.md
+```
+
+## Requisitos (Rocky Linux u otra distro con Docker)
+
+- Docker Engine y el plugin `docker compose` (`docker compose version` debe funcionar; `deploy.sh` también acepta `docker-compose`).
+- Usuario con permiso para usar Docker (`sudo usermod -aG docker "$USER"` y volver a iniciar sesión).
+- 2 GB de RAM son suficientes; las imágenes son `python:3.12-alpine` y `nginx:1.27-alpine`.
+
+En Rocky Linux, instala Docker desde el repositorio oficial de Docker para RHEL/Rocky (`docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`), y después:
+
+```bash
+sudo systemctl enable --now docker
+```
+
+No hace falta tocar SELinux ni firewalld:
+
+- Los volúmenes llevan la etiqueta `:z`, así que funcionan con SELinux en modo enforcing.
+- Ambos puertos se publican solo en `127.0.0.1`; no quedan expuestos a la LAN ni hay que abrir nada en firewalld.
+
+## Despliegue rápido
+
+```bash
+./deploy.sh            # construye, levanta y espera a que ambos servicios respondan
+./deploy.sh status     # estado de contenedores y comprobación de los puertos
+./deploy.sh logs       # logs en vivo
+./deploy.sh update     # reconstruye imágenes (con --pull) y reinicia
+./deploy.sh down       # detiene los contenedores; los datos no se tocan
+./deploy.sh token      # imprime el token de acceso del panel
+```
+
+La primera vez, `deploy.sh` crea `.env` (permisos 600) a partir de `.env.example`, genera un `ADMIN_TOKEN` aleatorio y lo imprime. También rellena `HOST_UID`/`HOST_GID` con tu usuario para que el contenedor pueda escribir `data/data.json` sin cambiar el dueño del archivo.
+
+Variables de `.env`:
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `TZ` | `America/Mexico_City` | Zona horaria para la fecha del kiosko y el reinicio diario de comidas. |
+| `KIOSK_PORT` | `8088` | Puerto local del dashboard (`127.0.0.1`). |
+| `ADMIN_PORT` | `8791` | Puerto local del panel (`127.0.0.1`). Puerto poco común para tu túnel. |
+| `ADMIN_AUTH` | `on` | `on` pide token; `off` desactívalo solo si Cloudflare Access ya protege el dominio. |
+| `ADMIN_TOKEN` | generado | Token de acceso al panel. |
+
+Si cambias `.env`, aplica con `./deploy.sh` (o `docker compose up -d`).
+
+## Cloudflare Zero Trust Tunnel
+
+`cloudflared` corre en el host del mini PC y apunta al panel por loopback; el puerto no se abre a internet:
+
+```yaml
+# ~/.cloudflared/config.yml (ejemplo)
+tunnel: <UUID-del-túnel>
+credentials-file: /etc/cloudflared/<UUID>.json
+ingress:
+  - hostname: kiosko.tudominio.com
+    service: http://127.0.0.1:8791
+  - service: http_status:404
+```
+
+```bash
+cloudflared tunnel run <nombre-del-túnel>
+```
+
+- Crea una aplicación en **Access → Applications** para `kiosko.tudominio.com` con la política que quieras (correo, Google, etc.).
+- Con Cloudflare Access delante puedes dejar `ADMIN_AUTH=on` (doble login) o poner `ADMIN_AUTH=off` para que solo Access pida credenciales.
+- Si en lugar de en el host corres `cloudflared` como contenedor, usa `network_mode: host` para que pueda alcanzar `127.0.0.1:8791`.
+- No publiques el puerto `8088`: es solo para el navegador local del mini PC.
+
+## Panel de configuración
+
+- **Acceso:** token de `.env` (si `ADMIN_AUTH=on`). La sesión es una cookie `HttpOnly` firmada que dura 30 días. Hay una pequeña espera tras cada intento fallido.
+- **Hoy:** checks rápidos de pendientes y comidas; se guardan al instante. Ideal desde el móvil.
+- **Enfoque:** texto del encabezado del kiosko.
+- **Pendientes:** tarea, prioridad (alta/media/baja) y hecho. Los pendientes **no** se reinician por día.
+- **Metas:** título, plazo, progreso (0–100 %, con deslizador), fecha de inicio opcional y duración en días. El kiosko muestra "Día X de N" mientras esté dentro del plazo, "Empieza mañana" el día anterior al inicio y "Plazo concluido" al terminar.
+- **Rutina:** texto de cada día de la semana. El kiosko elige el día automáticamente.
+- **Dieta:** nombre, hora (opcional), tipo `persona` o `mascotas`, detalle y "Hecha hoy". En el kiosko las de tipo `mascotas` viajan por su propio carril discontinuo ámbar, con huella, etiqueta y veladura cálida; las de persona van por el carril sólido.
+
+Detalles de guardado:
+
+- Los formularios se guardan con **Guardar cambios** (o `Ctrl/Cmd+S`); **Descartar cambios** recarga lo último del servidor.
+- El servidor valida tipos, formato de hora `HH:MM`, fechas, progreso 0–100 y prioridades. Los elementos nuevos reciben un `id` estable.
+- **Reinicio diario de comidas:** cada comida guarda `fecha_hecho`. Solo cuenta como hecha si esa fecha es la de hoy en `America/Mexico_City`; a medianoche se ve como pendiente sin escribir nada. El kiosko lo refleja en su siguiente consulta (cada 60 s o al cambiar el día).
+- Si dos pestañas editan a la vez, gana la última que guarde (hay un solo usuario). Cada guardado deja `data/data.json.bak` con la versión anterior.
+
+## Dashboard del kiosko (Editorial Nocturno)
+
+**Estética**
+
+- Tema tinta casi negra con un único acento ámbar y tipografías editoriales empaquetadas en `dashboard/fonts/` (Instrument Serif, Manrope y JetBrains Mono; licencias SIL OFL incluidas). Se sirven desde el propio contenedor: cero peticiones externas y funciona sin internet.
+- Reloj serif gigante cuyas cifras hacen un giro breve al cambiar de minuto; debajo, fecha en versalitas y el número de día del año.
+- Enfoque del día como titular; meta activa en un anillo orbital con porcentaje central, arco animado, punto luminoso y chip de día; rutina como bloque póster con el día en marca de agua; pendientes en lista numerada con filetes finos.
+- **Ruta del día:** línea de tiempo de dos carriles. Personas = línea sólida con estaciones circulares; mascotas = línea discontinua ámbar con nodos de huella, etiqueta `MASCOTAS` y veladura cálida. Un marcador `AHORA · HH:MM` se coloca entre comidas según la hora local (con franjas reservadas arriba y abajo para no pisar ninguna fila) y las comidas ya pasadas atenúan su hora. Las comidas sin hora se agrupan en «Sin hora fija».
+- **Fondo vivo:** tres halos ámbar que derivan muy despacio, grano fino y viñeta, todo con CSS; el fondo sigue siendo ~95 % oscuro. Respeta `prefers-reduced-motion`.
+
+**Siempre todo en una sola pantalla (sin scroll, ni interno)**
+
+- No hay `overflow: auto` en ninguna lista ni texto truncado: enfoque, tareas, detalles y rutina se muestran completos. El marcador «ahora» es una capa absoluta con franjas reservadas y no participa en la medición.
+- **Las comidas son fijas.** Las 6 comidas de la Ruta del día se dibujan siempre a tamaño completo: su tipografía, rellenos, nodos y carriles no dependen de cuántos pendientes o metas haya. Solo si algún día editas las comidas y el timeline no cabe por sí mismo (por ejemplo, más de 6) se activa un ajuste local de emergencia sobre ellas.
+- **Pendientes y metas se adaptan en su columna**, sin tocar reloj, enfoque, rutina ni comidas:
+  - **Metas:** 1 → anillo grande; 2 → anillos medianos; 3 → mini; 4 o más → filas compactas con anillo mínimo (el anillo nunca baja de 56 px para que el porcentaje quepa dentro). Si hace falta, el bloque de metas tiene su propio factor de compactación.
+  - **Pendientes:** primero se compactan solo ellos (tipografía, interlineado y relleno con suelos de letra); si no basta, pasan a dos columnas dentro de su bloque; si aún no caben, se compactan las metas para cederles espacio.
+- **Red de seguridad global.** Si desborda algo fuera de la columna izquierda (un enfoque o una rutina mucho más largos) o se agotan los ajustes locales con volúmenes altos, entra el modo denso con el factor global `--fit`, que comprime cabecera, rutina y espaciados. Las comidas conservan su estilo y tamaño; si el que desborda es el propio timeline, se activa su ajuste local de emergencia.
+- **Capacidad probada** (6 comidas fijas, capturas revisadas): matriz completa de 0–10 pendientes × 0–4 metas en 1920×1080 y 1280×720; las 30 combinaciones caben sin recortes en ambos tamaños. En 1080p todas se resuelven solo con ajuste local de la columna izquierda. En 720p, 25 de 30 se resuelven igual y las 5 más cargadas (8–10 pendientes con 3–4 metas) usan la red global sin dejar nada fuera y sin cambiar el estilo de las comidas. Además, 12 comidas con hora + 3 sin hora + 10 pendientes + 3 metas caben en ambos tamaños, y 14 pendientes + 16 comidas con hora + 4 sin hora + 4 metas caben en 1080p.
+- Los textos conservan tamaños mínimos legibles: el ajuste sacrifica aire y decoración antes que tamaño de letra.
+
+**Datos y comportamiento**
+
+- Carga `./data.json?t=<timestamp>` cada 60 s con `cache: 'no-store'`, timeout de 5 s y sin peticiones solapadas. Si falla, conserva el último estado válido y muestra el aviso "Datos sin actualizar · última lectura HH:MM" junto a la fecha; si nunca hubo datos, muestra "Sin conexión con los datos". Si la respuesta no cambió, no se redibuja (solo se recalcula la geometría).
+- Reloj y fecha se actualizan cada segundo en el navegador; el día efectivo para comidas y rutina viene del servidor (`_hoy`), así que el reinicio no depende del reloj del kiosko.
+- **Pixel shift:** el contenedor se desplaza entre −4 y +4 px cada 3–4 minutos. El `body` tiene 10 px de margen, así que nunca se recortan bordes ni aparece scroll.
+- **Botón de recarga:** oculto hasta pasar el ratón por el panel; fuerza una lectura inmediata.
+- Un solo `setInterval` por propósito, listeners por delegación y render con `textContent`/`replaceChildren`: sin fugas tras horas abierto.
+
+### Lanzar el kiosco (cuando lo necesites)
+
+`scripts/kiosk.sh` no instala nada ni deja autostart configurado. Espera a que el servidor responda y abre Chromium a pantalla completa:
+
+```bash
+./scripts/kiosk.sh
+```
+
+- Detecta `chromium`, `chromium-browser`, `brave-browser`, `google-chrome-stable` o `google-chrome`. Puedes forzarlo con `KIOSK_BROWSER=brave-browser`.
+- Opciones: `KIOSK_URL` (por defecto `http://127.0.0.1:8088/`) y `KIOSK_WAIT` (segundos de espera, 60 por defecto).
+- Flags: `--kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble`, entre otros.
+- Debe ejecutarse dentro de la sesión gráfica (necesita `DISPLAY` o `WAYLAND_DISPLAY`). Cuando quieras autostart, puedes añadirlo al compositor (por ejemplo `spawn-at-startup` en Niri) o a un `.desktop` de autostart.
+
+## Apagar y encender la pantalla a mano
+
+No hay temporizadores ni servicios programados; tú decides cuándo:
+
+```bash
+./scripts/display-pwr.sh status   # muestra entorno, salidas activas y último estado conocido
+./scripts/display-pwr.sh off      # apaga la salida de video
+./scripts/display-pwr.sh on       # la vuelve a encender
+./scripts/display-pwr.sh toggle
+```
+
+Detección automática del entorno:
+
+| Entorno | Acción |
+|---|---|
+| Niri (`NIRI_SOCKET`) | `niri msg output <salida> off/on` para todas las salidas activas. Recuerda los nombres para poder reactivarlas aunque el compositor deje de listarlas apagadas. |
+| Hyprland | `hyprctl dispatch dpms on/off` |
+| Sway / wlroots | `swaymsg "output * power on/off"` |
+| X11 | `xset dpms force on/off` |
+
+- Si lo ejecutas por SSH, exporta antes las variables de la sesión gráfica (`NIRI_SOCKET`, `WAYLAND_DISPLAY` o `DISPLAY` con `XAUTHORITY`), o fuerza el entorno con `DISPLAY_PWR_ENV=niri|hyprland|sway|x11`.
+- En un Rocky Linux con GNOME/KDE en Wayland no hay un comando estándar equivalente; el script solo cubre los entornos de la tabla. Si tu mini PC usa otro compositor, dímelo y añado su comando.
+
+## data.json
+
+```jsonc
+{
+  "enfoque_del_dia": "…",
+  "pendientes": [
+    { "id": "p-…", "tarea": "…", "prioridad": "alta|media|baja", "hecho": false }
+  ],
+  "metas": [
+    { "id": "m-…", "titulo": "…", "plazo": "1 mes", "progreso": 0, "unidad": "%",
+      "inicio": "2026-12-29", "dias": 30 }
+  ],
+  "rutina": { "lunes": "…", "martes": "…", "miercoles": "…", "jueves": "…",
+              "viernes": "…", "sabado": "…", "domingo": "…" },
+  "dieta": [
+    { "id": "d-…", "comida": "…", "hora": "09:00", "detalle": "…",
+      "tipo": "persona|mascotas", "hecho": false, "fecha_hecho": null }
+  ]
+}
+```
+
+- `fecha_hecho` es la que manda para las comidas: `null` = pendiente; una fecha distinta de hoy = pendiente; hoy = hecha.
+- Las claves de `rutina` van sin acento (`miercoles`, `sabado`).
+- La API añade `_hoy` y `_resumen` solo en las respuestas; no se guardan en disco.
+- También puedes editar `data/data.json` a mano con el contenedor detenido; al arrancar, la API valida que sea JSON legible.
+
+## Respaldo y recuperación
+
+```bash
+cp data/data.json data/data.json.mi-respaldo    # respaldar
+cp data/data.json.bak data/data.json            # volver a la versión anterior
+./deploy.sh                                     # aplicar
+```
+
+## Notas de seguridad
+
+- `8088` y `8791` escuchan solo en `127.0.0.1`; desde la LAN no son accesibles.
+- El panel tiene autenticación propia por token; si lo expones con Cloudflare, añade además una política de Access.
+- El token del panel se guarda en `.env` con permisos 600 y nunca se sirve al navegador.

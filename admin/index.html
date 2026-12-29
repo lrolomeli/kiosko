@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Kiosko · Configuración</title>
+  <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+  <!-- Pantalla de acceso -->
+  <section id="login" class="login" hidden>
+    <form id="login-form" class="login__card" novalidate>
+      <div class="brand"><span class="brand__dot"></span> Kiosko</div>
+      <h1>Panel de configuración</h1>
+      <p id="login-hint" class="muted">Escribe el token de acceso definido en <code>.env</code>.</p>
+      <label class="field" id="login-token-field">
+        <span>Token de acceso</span>
+        <input id="login-token" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="error" role="alert"></p>
+      <button id="login-submit" class="btn btn--primary btn--block" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <!-- Panel -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand__dot"></span> Kiosko <span class="brand__sub">configuración</span></div>
+      <div class="topbar__actions">
+        <span id="save-state" class="save-state" role="status" aria-live="polite"></span>
+        <button id="logout" class="btn btn--ghost btn--sm" type="button">Salir</button>
+      </div>
+    </header>
+
+    <nav id="tabs" class="tabs" role="tablist" aria-label="Secciones"></nav>
+    <main id="view" class="view"></main>
+
+    <footer class="savebar">
+      <div class="savebar__inner">
+        <span id="savebar-text" class="muted savebar__text"></span>
+        <div class="savebar__actions">
+          <button id="revert" class="btn btn--ghost" type="button">Descartar cambios</button>
+          <button id="save" class="btn btn--primary" type="button">Guardar cambios</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./admin.js" defer></script>
+</body>
+</html>

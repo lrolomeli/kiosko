@@ -1,0 +1,269 @@
+#!/usr/bin/env bash
+# Despliegue rápido del kiosko con Docker Compose.
+# Uso: ./deploy.sh [up|update|down|logs|status|token|help]
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+COMPOSE=()
+NEW_TOKEN=""
+
+info() { printf '  %s\n' "$*"; }
+ok() { printf '\342\234\223 %s\n' "$*"; }
+fail() { printf '\342\234\227 ERROR: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Uso: ./deploy.sh [comando]
+
+Comandos:
+  up (por defecto)  Construye y levanta el kiosko y el panel; espera a que respondan.
+  update            Reconstruye las imágenes y reinicia los servicios.
+  down              Detiene y elimina los contenedores (los datos no se tocan).
+  logs              Muestra los logs en vivo de ambos servicios.
+  status            Estado de los contenedores y comprobación de los puertos locales.
+  token             Imprime el token de acceso del panel (ADMIN_TOKEN).
+  help              Muestra esta ayuda.
+
+URLs locales (solo 127.0.0.1):
+  Dashboard / kiosko:  http://127.0.0.1:8088/
+  Panel de config:     http://127.0.0.1:8791/   <- apunta aquí el túnel de Cloudflare
+EOF
+}
+
+# --------------------------------------------------------------------------- #
+# Entorno y .env
+# --------------------------------------------------------------------------- #
+
+env_get() {
+  local key="$1"
+  [[ -f .env ]] || return 0
+  grep -E "^${key}=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- || true
+}
+
+env_set() {
+  local key="$1" value="$2"
+  if grep -qE "^${key}=" .env 2>/dev/null; then
+    sed -i "s|^${key}=.*|${key}=${value}|" .env
+  else
+    printf '%s=%s\n' "$key" "$value" >> .env
+  fi
+}
+
+generate_token() {
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex 24
+  else
+    od -An -N24 -tx1 /dev/urandom | tr -d ' \n'
+  fi
+}
+
+ensure_env() {
+  if [[ ! -f .env ]]; then
+    if [[ -f .env.example ]]; then
+      cp .env.example .env
+    else
+      : > .env
+    fi
+    chmod 600 .env 2>/dev/null || true
+  fi
+
+  [[ -n "$(env_get TZ)" ]] || env_set TZ "America/Mexico_City"
+  [[ -n "$(env_get KIOSK_PORT)" ]] || env_set KIOSK_PORT "8088"
+  [[ -n "$(env_get ADMIN_PORT)" ]] || env_set ADMIN_PORT "8791"
+  [[ -n "$(env_get ADMIN_AUTH)" ]] || env_set ADMIN_AUTH "on"
+
+  if [[ -z "$(env_get ADMIN_TOKEN)" ]]; then
+    NEW_TOKEN="$(generate_token)"
+    env_set ADMIN_TOKEN "$NEW_TOKEN"
+  fi
+
+  # El contenedor corre con el UID/GID del dueño de ./data para poder escribir data.json.
+  env_set HOST_UID "$(id -u)"
+  env_set HOST_GID "$(id -g)"
+  chmod 600 .env 2>/dev/null || true
+}
+
+# --------------------------------------------------------------------------- #
+# Docker
+# --------------------------------------------------------------------------- #
+
+need_docker() {
+  command -v docker >/dev/null 2>&1 || fail "Docker no está instalado. En Rocky Linux: sudo dnf install -y docker-ce docker-compose-plugin (o usa los paquetes de tu distro)."
+  docker info >/dev/null 2>&1 || fail "No se puede hablar con el daemon de Docker. Inícialo con: sudo systemctl enable --now docker (y añade tu usuario al grupo docker)."
+
+  if docker compose version >/dev/null 2>&1; then
+    COMPOSE=(docker compose)
+  elif command -v docker-compose >/dev/null 2>&1; then
+    COMPOSE=(docker-compose)
+  else
+    fail "Falta el plugin de Docker Compose (prueba: sudo dnf install -y docker-compose-plugin)."
+  fi
+}
+
+http_ok() {
+  local url="$1"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 2 -o /dev/null "$url" 2>/dev/null
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -T 2 -O /dev/null "$url" 2>/dev/null
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 - "$url" <<'PY' 2>/dev/null
+import sys, urllib.request
+urllib.request.urlopen(sys.argv[1], timeout=2).read(1)
+PY
+  else
+    return 1
+  fi
+}
+
+# --------------------------------------------------------------------------- #
+# Comandos
+# --------------------------------------------------------------------------- #
+
+cmd_up() {
+  need_docker
+  [[ -f data/data.json ]] || fail "No existe data/data.json. Restaura el archivo antes de desplegar."
+  ensure_env
+
+  local kiosk_port admin_port auth token
+  kiosk_port="$(env_get KIOSK_PORT)"
+  admin_port="$(env_get ADMIN_PORT)"
+  auth="$(env_get ADMIN_AUTH)"
+  token="$(env_get ADMIN_TOKEN)"
+
+  info "Construyendo y levantando contenedores…"
+  "${COMPOSE[@]}" up -d --build --remove-orphans
+
+  info "Esperando a que los servicios respondan…"
+  local i web_ok=0 api_ok=0
+  for ((i = 1; i <= 45; i++)); do
+    http_ok "http://127.0.0.1:${kiosk_port}/data.json" && web_ok=1 || true
+    http_ok "http://127.0.0.1:${admin_port}/healthz" && api_ok=1 || true
+    if [[ "$web_ok" -eq 1 && "$api_ok" -eq 1 ]]; then
+      break
+    fi
+    sleep 1
+  done
+
+  if [[ "$web_ok" -ne 1 || "$api_ok" -ne 1 ]]; then
+    "${COMPOSE[@]}" ps || true
+    fail "Los servicios no respondieron a tiempo. Revisa los logs con: ./deploy.sh logs"
+  fi
+
+  echo
+  ok "Kiosko desplegado."
+  echo "  Dashboard (kiosco local):  http://127.0.0.1:${kiosk_port}/"
+  echo "  Panel de configuración:    http://127.0.0.1:${admin_port}/"
+  echo "  Túnel de Cloudflare:       apunta a http://127.0.0.1:${admin_port}"
+  if [[ "$auth" == "off" || "$auth" == "0" || "$auth" == "false" ]]; then
+    echo "  Autenticación del panel:   desactivada (ADMIN_AUTH=off)"
+  else
+    echo "  Token del panel:           ${token}"
+    echo "                             (ADMIN_TOKEN en .env; ./deploy.sh token lo muestra)"
+  fi
+  if [[ -n "$NEW_TOKEN" ]]; then
+    echo
+    info "Se generó un token nuevo en .env (permisos 600)."
+  fi
+}
+
+cmd_update() {
+  need_docker
+  ensure_env
+  info "Reconstruyendo imágenes…"
+  "${COMPOSE[@]}" build --pull
+  cmd_up_after_build
+}
+
+cmd_up_after_build() {
+  ensure_env
+  local kiosk_port admin_port
+  kiosk_port="$(env_get KIOSK_PORT)"
+  admin_port="$(env_get ADMIN_PORT)"
+  info "Reiniciando servicios…"
+  "${COMPOSE[@]}" up -d --remove-orphans
+  local i web_ok=0 api_ok=0
+  for ((i = 1; i <= 45; i++)); do
+    http_ok "http://127.0.0.1:${kiosk_port}/data.json" && web_ok=1 || true
+    http_ok "http://127.0.0.1:${admin_port}/healthz" && api_ok=1 || true
+    if [[ "$web_ok" -eq 1 && "$api_ok" -eq 1 ]]; then
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$web_ok" -ne 1 || "$api_ok" -ne 1 ]]; then
+    "${COMPOSE[@]}" ps || true
+    fail "Los servicios no respondieron tras la actualización. Revisa: ./deploy.sh logs"
+  fi
+  ok "Kiosko actualizado."
+  echo "  Dashboard: http://127.0.0.1:${kiosk_port}/"
+  echo "  Panel:     http://127.0.0.1:${admin_port}/"
+}
+
+cmd_down() {
+  need_docker
+  "${COMPOSE[@]}" down
+  ok "Contenedores detenidos. Tus datos siguen en data/data.json."
+}
+
+cmd_logs() {
+  need_docker
+  "${COMPOSE[@]}" logs -f --tail=100
+}
+
+cmd_status() {
+  need_docker
+  ensure_env
+  local kiosk_port admin_port
+  kiosk_port="$(env_get KIOSK_PORT)"
+  admin_port="$(env_get ADMIN_PORT)"
+  "${COMPOSE[@]}" ps
+  echo
+  if http_ok "http://127.0.0.1:${kiosk_port}/data.json"; then
+    ok "Dashboard respondiendo en http://127.0.0.1:${kiosk_port}/"
+  else
+    echo "✗ Dashboard sin respuesta en http://127.0.0.1:${kiosk_port}/"
+  fi
+  if http_ok "http://127.0.0.1:${admin_port}/healthz"; then
+    ok "Panel respondiendo en http://127.0.0.1:${admin_port}/"
+  else
+    echo "✗ Panel sin respuesta en http://127.0.0.1:${admin_port}/"
+  fi
+}
+
+cmd_token() {
+  ensure_env
+  env_get ADMIN_TOKEN
+  echo
+}
+
+# --------------------------------------------------------------------------- #
+
+case "${1:-up}" in
+  up | start)
+    cmd_up
+    ;;
+  update)
+    cmd_update
+    ;;
+  down | stop)
+    cmd_down
+    ;;
+  logs)
+    cmd_logs
+    ;;
+  status | ps)
+    cmd_status
+    ;;
+  token)
+    cmd_token
+    ;;
+  help | -h | --help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,63 @@
+# Kiosko: dashboard local (8088) + panel de configuración (8791).
+# Ambos puertos se publican solo en 127.0.0.1; el panel se expone con tu túnel de Cloudflare.
+# Las etiquetas :z de los volúmenes permiten escribir con SELinux activo (Rocky Linux).
+
+services:
+  api:
+    build:
+      context: ./server
+    image: kiosko-api:local
+    restart: unless-stopped
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      TZ: ${TZ:-America/Mexico_City}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      ADMIN_AUTH: ${ADMIN_AUTH:-on}
+      DATA_DIR: /data
+      ADMIN_DIR: /admin
+      API_PORT: "8000"
+    volumes:
+      - ./data:/data:z
+      - ./admin:/admin:ro,z
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-8791}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${KIOSK_PORT:-8088}:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro,z
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/data.json || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

@@ -1,0 +1,5 @@
+.env
+data/*.bak
+data/.*.tmp
+__pycache__/
+*.pyc

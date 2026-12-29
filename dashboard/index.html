@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Kiosko · Hoy</title>
+  <link rel="preload" href="./fonts/instrument-serif-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/manrope-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Iconos SVG reutilizables: sin fuentes de emoji ni peticiones externas -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.6l4.3 4.3L19 7.2" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-paw" viewBox="0 0 24 24">
+      <g fill="currentColor">
+        <ellipse cx="6.2" cy="10" rx="2.1" ry="2.9" transform="rotate(-22 6.2 10)"/>
+        <ellipse cx="10.3" cy="6" rx="2.1" ry="3" transform="rotate(-8 10.3 6)"/>
+        <ellipse cx="15.2" cy="6" rx="2.1" ry="3" transform="rotate(8 15.2 6)"/>
+        <ellipse cx="19.3" cy="10" rx="2.1" ry="2.9" transform="rotate(22 19.3 10)"/>
+        <path d="M12.1 11.4c-2.9 0-5.9 2.4-5.9 5.1 0 1.8 1.5 3 3.3 3 1 0 1.8-.5 2.6-.5s1.6.5 2.6.5c1.8 0 3.3-1.2 3.3-3 0-2.7-3-5.1-5.9-5.1z"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <main id="stage" class="stage" aria-label="Panel del día">
+    <!-- Fondo vivo: halos ámbar que derivan muy despacio, grano y viñeta -->
+    <div class="ambient" aria-hidden="true">
+      <span class="ambient__blob ambient__blob--a"></span>
+      <span class="ambient__blob ambient__blob--b"></span>
+      <span class="ambient__blob ambient__blob--c"></span>
+      <span class="ambient__grain"></span>
+      <span class="ambient__vignette"></span>
+    </div>
+
+    <div class="canvas">
+      <header class="masthead">
+        <div class="masthead__time">
+          <div id="clock" class="clock" role="timer" aria-label="Hora actual"></div>
+        </div>
+        <div class="masthead__focus">
+          <div class="label"><span class="label__num">01</span><span>Enfoque del día</span></div>
+          <h1 id="focus" class="focus">Cargando…</h1>
+        </div>
+        <div class="dateline">
+          <span id="date" class="date"></span>
+          <span id="issue" class="issue"></span>
+          <span id="status" class="status" role="status" aria-live="polite"></span>
+        </div>
+      </header>
+
+      <div class="rule rule--main" aria-hidden="true"></div>
+
+      <section class="spread" aria-label="Resumen del día">
+        <div class="col col--left">
+          <section class="block block--meta" aria-labelledby="t-meta">
+            <header class="block__head">
+              <h2 id="t-meta" class="label"><span class="label__num">02</span><span>Meta activa</span></h2>
+            </header>
+            <div id="goal-body" class="goals"></div>
+          </section>
+
+          <section class="block block--pending" aria-labelledby="t-pending">
+            <header class="block__head">
+              <h2 id="t-pending" class="label"><span class="label__num">03</span><span>Pendientes</span></h2>
+              <span id="pending-count" class="count"></span>
+            </header>
+            <ol id="pending-list" class="pending"></ol>
+          </section>
+        </div>
+
+        <div class="col col--right">
+          <section class="block block--routine" aria-labelledby="t-routine">
+            <div class="routine__veil" aria-hidden="true"><span id="routine-ghost" class="routine__ghost"></span></div>
+            <header class="block__head">
+              <h2 id="t-routine" class="label"><span class="label__num">04</span><span>Rutina <span id="routine-day" class="routine__day"></span></span></h2>
+            </header>
+            <p id="routine-text" class="routine"></p>
+          </section>
+
+          <section class="block block--diet" aria-labelledby="t-diet">
+            <header class="block__head block__head--diet">
+              <h2 id="t-diet" class="label"><span class="label__num">05</span><span>Ruta del día</span></h2>
+              <div class="legend" aria-hidden="true">
+                <span class="legend__item"><i class="legend__dot"></i>Personas</span>
+                <span class="legend__item"><svg class="legend__paw" aria-hidden="true"><use href="#i-paw"/></svg>Mascotas</span>
+              </div>
+              <span id="diet-count" class="count"></span>
+            </header>
+
+            <div class="timeline" id="timeline">
+              <div class="timeline__timed" id="timeline-timed">
+                <!-- Franjas reservadas para el marcador "ahora" antes de la primera comida y después de la última -->
+                <div id="slot-top" class="timeline__slot timeline__slot--top" aria-hidden="true"></div>
+                <ol id="diet-list" class="meals meals--timed"></ol>
+                <div id="slot-bottom" class="timeline__slot timeline__slot--bottom" aria-hidden="true"></div>
+                <div id="now-marker" class="now" aria-hidden="true">
+                  <span id="now-label" class="now__label"></span>
+                  <span class="now__line"></span>
+                </div>
+              </div>
+              <div id="untimed-wrap" class="untimed" hidden>
+                <div class="untimed__label">Sin hora fija</div>
+                <ol id="diet-untimed" class="meals meals--untimed"></ol>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <!-- Botón discreto: solo se ve al pasar el ratón por el panel -->
+    <button id="reload" class="reload" type="button" aria-label="Recargar datos" title="Recargar datos">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </main>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

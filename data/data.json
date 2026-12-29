@@ -1,0 +1,93 @@
+{
+  "enfoque_del_dia": "Avanzar en el curso de entrevistas full stack y mantener horarios fijos",
+  "pendientes": [
+    {
+      "id": "p-video-google-flow",
+      "tarea": "Crear un video publicitario con Google Flow y subirlo a Facebook",
+      "prioridad": "alta",
+      "hecho": false
+    },
+    {
+      "id": "p-curso-entrevistas",
+      "tarea": "Crear y empezar el curso de entrenamiento para entrevistas de full stack",
+      "prioridad": "alta",
+      "hecho": false
+    }
+  ],
+  "metas": [
+    {
+      "id": "m-piano",
+      "titulo": "Aprender una canción en piano",
+      "plazo": "1 mes",
+      "progreso": 0,
+      "unidad": "%",
+      "inicio": "2026-12-29",
+      "dias": 30
+    }
+  ],
+  "rutina": {
+    "lunes": "Pectoral (mayor/menor), deltoides anterior y lateral",
+    "martes": "Dorsal ancho, trapecio, romboides, bíceps braquial",
+    "miercoles": "Cuádriceps femoral, isquiotibiales, tríceps sural",
+    "jueves": "Descanso activo y movilidad (cadera, columna, muñecas)",
+    "viernes": "Glúteo mayor/medio/menor, aductores de la cadera, erectores espinales",
+    "sabado": "Recto abdominal, oblicuos, transverso, antebrazos (muñecas)",
+    "domingo": "Bíceps braquial, tríceps braquial, detalle de antebrazos"
+  },
+  "dieta": [
+    {
+      "id": "d-desayuno",
+      "comida": "Desayuno",
+      "hora": "09:00",
+      "detalle": "3 huevos con jamón + batido (avena, nuez, proteína, almendra)",
+      "tipo": "persona",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-perros-comida",
+      "comida": "Comida de perros",
+      "hora": "10:00",
+      "detalle": "Dar de comer a los perros",
+      "tipo": "mascotas",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-comida",
+      "comida": "Comida",
+      "hora": "14:00",
+      "detalle": "3 tacos de frijoles con queso + filete de pollo con ensalada",
+      "tipo": "persona",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-colacion",
+      "comida": "Colación",
+      "hora": "17:00",
+      "detalle": "Verduras libres (todas las que pueda comer)",
+      "tipo": "persona",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-perros-cena",
+      "comida": "Cena de perros",
+      "hora": "20:00",
+      "detalle": "Dar de cenar a los perros",
+      "tipo": "mascotas",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-cena",
+      "comida": "Cena",
+      "hora": "20:30",
+      "detalle": "Frutas con yogurt + arrachera",
+      "tipo": "persona",
+      "hecho": false,
+      "fecha_hecho": null
+    }
+  ]
+}
