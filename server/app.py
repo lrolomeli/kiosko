@@ -131,6 +131,14 @@ def as_bool(value: object, field: str) -> bool:
     raise ValidationError(f"{field}: debe ser verdadero o falso")
 
 
+def as_optional_time(value: object, field: str) -> str:
+    if value is None or value == "":
+        return ""
+    if not isinstance(value, str) or not TIME_RE.match(value):
+        raise ValidationError(f"{field}: usa el formato HH:MM o déjalo vacío")
+    return value
+
+
 def as_int(value: object, field: str, lo: int, hi: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError(f"{field}: debe ser un número entero")
@@ -264,6 +272,7 @@ def normalize_document(raw: object, today: str) -> dict:
         "enfoque_del_dia": as_text(raw.get("enfoque_del_dia"), "enfoque_del_dia", 500, required=False),
         "pendientes": normalize_pendientes(raw.get("pendientes", [])),
         "metas": normalize_metas(raw.get("metas", [])),
+        "hora_rutina": as_optional_time(raw.get("hora_rutina", ""), "hora_rutina"),
         "rutina": normalize_rutina(raw.get("rutina", {})),
         "dieta": normalize_dieta(raw.get("dieta", []), today),
     }

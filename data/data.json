@@ -25,6 +25,7 @@
       "dias": 30
     }
   ],
+  "hora_rutina": "11:30",
   "rutina": {
     "lunes": "Pectoral (mayor/menor), deltoides anterior y lateral",
     "martes": "Dorsal ancho, trapecio, romboides, bíceps braquial",

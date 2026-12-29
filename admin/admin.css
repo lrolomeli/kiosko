@@ -498,6 +498,11 @@ code {
   gap: 12px;
 }
 
+.days-grid__wide {
+  grid-column: 1 / -1;
+  max-width: 340px;
+}
+
 .single-card {
   padding: 16px;
   border: 1px solid var(--line);

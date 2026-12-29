@@ -101,6 +101,7 @@
     goalBody: document.getElementById('goal-body'),
     dietBlock: document.querySelector('.block--diet'),
     routineDay: document.getElementById('routine-day'),
+    routineTime: document.getElementById('routine-time'),
     routineGhost: document.getElementById('routine-ghost'),
     routineText: document.getElementById('routine-text'),
     dietCount: document.getElementById('diet-count'),
@@ -263,6 +264,7 @@
       enfoque: typeof raw.enfoque_del_dia === 'string' ? raw.enfoque_del_dia.trim() : '',
       pendientes,
       metas,
+      horaRutina: typeof raw.hora_rutina === 'string' && TIME_RE.test(raw.hora_rutina) ? raw.hora_rutina : '',
       rutina: raw.rutina,
       dieta,
     };
@@ -382,6 +384,8 @@
     const name = WEEKDAY_NAMES[key];
     els.routineDay.textContent = `· ${name}`;
     els.routineGhost.textContent = name;
+    els.routineTime.textContent = data.horaRutina || '';
+    els.routineTime.hidden = !data.horaRutina;
     const raw = data.rutina ? data.rutina[key] : '';
     const text = typeof raw === 'string' ? raw.trim() : '';
     els.routineText.textContent = text || 'Sin rutina definida para hoy';
@@ -469,6 +473,8 @@
     els.goalBody.dataset.count = '1';
     els.goalBody.replaceChildren(el('p', 'empty', '—'));
     els.routineDay.textContent = '';
+    els.routineTime.textContent = '';
+    els.routineTime.hidden = true;
     els.routineGhost.textContent = '';
     els.routineText.textContent = '—';
     els.routineText.classList.add('is-empty');

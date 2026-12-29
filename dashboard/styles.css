@@ -902,6 +902,31 @@ body {
   color: var(--accent);
 }
 
+/* Hora de la rutina: "A LAS 11:30" a la derecha del encabezado de rutina */
+.routine__time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55em;
+  font-family: var(--mono);
+  font-size: var(--s-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.routine__time::before {
+  content: "A las";
+  font-family: var(--sans);
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .routine {
   position: relative;
   z-index: 1;

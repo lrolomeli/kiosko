@@ -161,6 +161,7 @@
             dias: Number.isFinite(dias) && dias >= 1 ? Math.trunc(dias) : 30,
           };
         }),
+      hora_rutina: typeof data.hora_rutina === 'string' && TIME_RE.test(data.hora_rutina) ? data.hora_rutina : '',
       rutina: Object.fromEntries(
         WEEKDAYS.map(([key]) => [key, typeof rutina[key] === 'string' ? rutina[key] : ''])
       ),
@@ -202,6 +203,7 @@
         inicio: meta.inicio || null,
         dias: Number(meta.dias) || 30,
       })),
+      hora_rutina: m.hora_rutina || '',
       rutina: { ...m.rutina },
       dieta: m.dieta.map((d) => ({
         id: d.id || undefined,
@@ -217,6 +219,7 @@
   function validateModel() {
     const m = state.model;
     if (m.enfoque_del_dia.length > 500) return 'El enfoque no puede pasar de 500 caracteres.';
+    if (m.hora_rutina && !TIME_RE.test(m.hora_rutina)) return 'Hora de la rutina: usa el formato HH:MM o déjala vacía.';
     for (let i = 0; i < m.pendientes.length; i += 1) {
       if (!m.pendientes[i].tarea.trim()) return `Pendiente ${i + 1}: escribe la tarea.`;
       if (m.pendientes[i].tarea.length > 300) return `Pendiente ${i + 1}: máximo 300 caracteres.`;
@@ -600,10 +603,24 @@
     return h(
       'section',
       {},
-      sectionHead('Rutina semanal', 'El kiosko elige automáticamente el día actual. Escribe el entrenamiento o descanso de cada día.'),
+      sectionHead(
+        'Rutina semanal',
+        'El kiosko elige automáticamente el día actual. Define la hora de la rutina (se muestra como «A las HH:MM» junto al bloque de rutina) y escribe el entrenamiento o descanso de cada día.'
+      ),
       h(
         'div',
         { class: 'days-grid' },
+        h(
+          'label',
+          { class: 'field days-grid__wide' },
+          'Hora de la rutina',
+          h('input', {
+            type: 'time',
+            value: state.model.hora_rutina,
+            'data-bind': 'hora_rutina',
+          }),
+          h('span', { class: 'field__hint' }, 'Déjala vacía para no mostrar ninguna hora en el kiosko.')
+        ),
         WEEKDAYS.map(([key, label]) =>
           h(
             'label',
@@ -813,6 +830,9 @@
       }
     } else if (bind === 'enfoque') {
       m.enfoque_del_dia = target.value;
+      changed = true;
+    } else if (bind === 'hora_rutina') {
+      m.hora_rutina = TIME_RE.test(target.value) ? target.value : '';
       changed = true;
     } else if (bind !== undefined) {
       const list = m[bind];

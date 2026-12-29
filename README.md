@@ -132,7 +132,7 @@ cloudflared tunnel run <nombre-del-túnel>
 - **Enfoque:** texto del encabezado del kiosko.
 - **Pendientes:** tarea, prioridad (alta/media/baja) y hecho. Los pendientes **no** se reinician por día.
 - **Metas:** título, plazo, progreso (0–100 %, con deslizador), fecha de inicio opcional y duración en días. El kiosko muestra "Día X de N" mientras esté dentro del plazo, "Empieza mañana" el día anterior al inicio y "Plazo concluido" al terminar.
-- **Rutina:** texto de cada día de la semana. El kiosko elige el día automáticamente.
+- **Rutina:** hora de la rutina (opcional, se muestra como «A las HH:MM» en el kiosko) y texto de cada día de la semana. El kiosko elige el día automáticamente.
 - **Dieta:** nombre, hora (opcional), tipo `persona` o `mascotas`, detalle y "Hecha hoy". En el kiosko las de tipo `mascotas` viajan por su propio carril discontinuo ámbar, con huella, etiqueta y veladura cálida; las de persona van por el carril sólido.
 
 Detalles de guardado:
@@ -148,7 +148,7 @@ Detalles de guardado:
 
 - Tema tinta casi negra con un único acento ámbar y tipografías editoriales empaquetadas en `dashboard/fonts/` (Instrument Serif, Manrope y JetBrains Mono; licencias SIL OFL incluidas). Se sirven desde el propio contenedor: cero peticiones externas y funciona sin internet.
 - Reloj serif gigante cuyas cifras hacen un giro breve al cambiar de minuto; debajo, fecha en versalitas y el número de día del año.
-- Enfoque del día como titular; meta activa en un anillo orbital con porcentaje central, arco animado, punto luminoso y chip de día; rutina como bloque póster con el día en marca de agua; pendientes en lista numerada con filetes finos.
+- Enfoque del día como titular; meta activa en un anillo orbital con porcentaje central, arco animado, punto luminoso y chip de día; rutina como bloque póster con el día en marca de agua y la hora de la rutina («A las 11:30») a la derecha del encabezado; pendientes en lista numerada con filetes finos.
 - **Ruta del día:** línea de tiempo de dos carriles. Personas = línea sólida con estaciones circulares; mascotas = línea discontinua ámbar con nodos de huella, etiqueta `MASCOTAS` y veladura cálida. Un marcador `AHORA · HH:MM` se coloca entre comidas según la hora local (con franjas reservadas arriba y abajo para no pisar ninguna fila) y las comidas ya pasadas atenúan su hora. Las comidas sin hora se agrupan en «Sin hora fija».
 - **Fondo vivo:** tres halos ámbar que derivan muy despacio, grano fino y viñeta, todo con CSS; el fondo sigue siendo ~95 % oscuro. Respeta `prefers-reduced-motion`.
 
@@ -219,6 +219,7 @@ Detección automática del entorno:
     { "id": "m-…", "titulo": "…", "plazo": "1 mes", "progreso": 0, "unidad": "%",
       "inicio": "2026-12-29", "dias": 30 }
   ],
+  "hora_rutina": "11:30",
   "rutina": { "lunes": "…", "martes": "…", "miercoles": "…", "jueves": "…",
               "viernes": "…", "sabado": "…", "domingo": "…" },
   "dieta": [
@@ -230,6 +231,7 @@ Detección automática del entorno:
 
 - `fecha_hecho` es la que manda para las comidas: `null` = pendiente; una fecha distinta de hoy = pendiente; hoy = hecha.
 - Las claves de `rutina` van sin acento (`miercoles`, `sabado`).
+- `hora_rutina` es opcional (`HH:MM` o vacío). Si está vacía, el kiosko no muestra la hora junto a la rutina.
 - La API añade `_hoy` y `_resumen` solo en las respuestas; no se guardan en disco.
 - También puedes editar `data/data.json` a mano con el contenedor detenido; al arrancar, la API valida que sea JSON legible.
 
