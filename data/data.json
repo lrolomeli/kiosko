@@ -39,9 +39,18 @@
     {
       "id": "d-desayuno",
       "comida": "Desayuno",
-      "hora": "09:00",
+      "hora": "",
       "detalle": "3 huevos con jamón + batido (avena, nuez, proteína, almendra)",
       "tipo": "persona",
+      "hecho": false,
+      "fecha_hecho": null
+    },
+    {
+      "id": "d-perros-paseo",
+      "comida": "Paseo de perros",
+      "hora": "09:30",
+      "detalle": "Sacar a pasear a los perros",
+      "tipo": "mascotas",
       "hecho": false,
       "fecha_hecho": null
     },
@@ -57,7 +66,7 @@
     {
       "id": "d-comida",
       "comida": "Comida",
-      "hora": "14:00",
+      "hora": "",
       "detalle": "3 tacos de frijoles con queso + filete de pollo con ensalada",
       "tipo": "persona",
       "hecho": false,
@@ -66,7 +75,7 @@
     {
       "id": "d-colacion",
       "comida": "Colación",
-      "hora": "17:00",
+      "hora": "",
       "detalle": "Verduras libres (todas las que pueda comer)",
       "tipo": "persona",
       "hecho": false,
@@ -84,7 +93,7 @@
     {
       "id": "d-cena",
       "comida": "Cena",
-      "hora": "20:30",
+      "hora": "",
       "detalle": "Frutas con yogurt + arrachera",
       "tipo": "persona",
       "hecho": false,

@@ -649,7 +649,7 @@
       {},
       sectionHead(
         'Alimentación',
-        'Comidas del día y las de tus mascotas. Las de tipo "Mascotas" se distinguen en el kiosko con huella, borde discontinuo y etiqueta. "Hecha hoy" se borra sola cada día; las horas vacías se muestran como "—".'
+        'Así se reparten en el kiosko: con hora → «Horario» (línea de tiempo; las mascotas van por su carril con huella y etiqueta). Sin hora y tipo Persona → «Platillos» (menú completo del día). Sin hora y tipo Mascotas → «Horario · Sin hora fija». "Hecha hoy" se borra sola cada día.'
       ),
       addButton('add-diet', '+ Añadir comida'),
       sorted.length

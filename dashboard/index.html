@@ -82,33 +82,43 @@
             <p id="routine-text" class="routine"></p>
           </section>
 
-          <section class="block block--diet" aria-labelledby="t-diet">
-            <header class="block__head block__head--diet">
-              <h2 id="t-diet" class="label"><span class="label__num">05</span><span>Ruta del día</span></h2>
+          <div class="agenda" id="agenda">
+            <section class="block block--diet" aria-labelledby="t-diet">
+              <header class="block__head block__head--diet">
+                <h2 id="t-diet" class="label"><span class="label__num">05</span><span>Horario</span></h2>
+                <span id="diet-count" class="count"></span>
+              </header>
               <div class="legend" aria-hidden="true">
                 <span class="legend__item"><i class="legend__dot"></i>Personas</span>
                 <span class="legend__item"><svg class="legend__paw" aria-hidden="true"><use href="#i-paw"/></svg>Mascotas</span>
               </div>
-              <span id="diet-count" class="count"></span>
-            </header>
 
-            <div class="timeline" id="timeline">
-              <div class="timeline__timed" id="timeline-timed">
-                <!-- Franjas reservadas para el marcador "ahora" antes de la primera comida y después de la última -->
-                <div id="slot-top" class="timeline__slot timeline__slot--top" aria-hidden="true"></div>
-                <ol id="diet-list" class="meals meals--timed"></ol>
-                <div id="slot-bottom" class="timeline__slot timeline__slot--bottom" aria-hidden="true"></div>
-                <div id="now-marker" class="now" aria-hidden="true">
-                  <span id="now-label" class="now__label"></span>
-                  <span class="now__line"></span>
+              <div class="timeline" id="timeline">
+                <div class="timeline__timed" id="timeline-timed">
+                  <!-- Franjas reservadas para el marcador "ahora" antes del primer evento y después del último -->
+                  <div id="slot-top" class="timeline__slot timeline__slot--top" aria-hidden="true"></div>
+                  <ol id="diet-list" class="meals meals--timed"></ol>
+                  <div id="slot-bottom" class="timeline__slot timeline__slot--bottom" aria-hidden="true"></div>
+                  <div id="now-marker" class="now" aria-hidden="true">
+                    <span id="now-label" class="now__label"></span>
+                    <span class="now__line"></span>
+                  </div>
+                </div>
+                <div id="untimed-wrap" class="untimed" hidden>
+                  <div class="untimed__label">Sin hora fija</div>
+                  <ol id="diet-untimed" class="meals meals--untimed"></ol>
                 </div>
               </div>
-              <div id="untimed-wrap" class="untimed" hidden>
-                <div class="untimed__label">Sin hora fija</div>
-                <ol id="diet-untimed" class="meals meals--untimed"></ol>
-              </div>
-            </div>
-          </section>
+            </section>
+
+            <section class="block block--dishes" aria-labelledby="t-dishes">
+              <header class="block__head block__head--dishes">
+                <h2 id="t-dishes" class="label"><span class="label__num">06</span><span>Platillos</span></h2>
+                <span id="dishes-count" class="count"></span>
+              </header>
+              <ol id="dishes-list" class="dishes"></ol>
+            </section>
+          </div>
         </div>
       </section>
     </div>

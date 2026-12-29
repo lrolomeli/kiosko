@@ -115,7 +115,9 @@ body {
   --col-pad: calc(clamp(20px, 2.5vw, 50px) * var(--fit));
   --row-pad: calc(clamp(5px, 0.85vh, 11px) * var(--fit));
   --canvas-pad-y: calc(clamp(16px, 2.5vh, 32px) * var(--fit));
-  --canvas-pad-x: calc(clamp(22px, 2.6vw, 50px) * var(--fit));
+  /* El margen lateral no escala con --fit: así los anchos de columna (y con ellos
+     Horario y Platillos) son idénticos aunque entren en juego los ajustes. */
+  --canvas-pad-x: clamp(22px, 2.6vw, 50px);
 
   position: relative;
   height: 100%;
@@ -475,8 +477,10 @@ body {
   gap: var(--gap-block);
 }
 
+/* El margen interior de la columna derecha no depende de --fit: así Horario y
+   Platillos conservan exactamente su ancho aunque entre la red de seguridad global. */
 .col--right {
-  padding-left: var(--col-pad);
+  padding-left: clamp(20px, 2.5vw, 50px);
   border-left: 1px solid var(--line);
 }
 
@@ -948,12 +952,22 @@ body {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Ruta del día: línea de tiempo de dos carriles                              */
+/* Agenda: Horario (eventos con hora) + Platillos (menú sin hora)             */
 /* -------------------------------------------------------------------------- */
 
-/* Las comidas son fijas: su tamaño NO depende del ajuste global (--fit) ni de
-   cuántos pendientes o metas haya. Solo su propio --fit-meal, que únicamente
-   se toca como emergencia si el propio timeline no cupiera (p. ej. >6 comidas). */
+.agenda {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  margin-top: calc(clamp(10px, 1.6vh, 20px) * var(--fit));
+  padding-top: calc(clamp(9px, 1.5vh, 18px) * var(--fit));
+  border-top: 1px solid var(--line);
+}
+
+/* Horario: línea de tiempo de dos carriles, solo para eventos con hora fija.
+   Su tamaño no depende del ajuste global ni de pendientes/metas: usa --fit-meal. */
 .block--diet {
   --fit-meal: 1;
   --meal-scale: var(--fit-meal);
@@ -961,24 +975,25 @@ body {
   --s-detail: max(10.5px, calc(clamp(13px, 1.56vh, 17.5px) * var(--meal-scale)));
   --s-mono: max(10px, calc(clamp(12.5px, 1.55vh, 17.5px) * var(--meal-scale)));
   --row-pad-meal: calc(clamp(5px, 0.85vh, 11px) * var(--meal-scale));
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  margin-top: calc(clamp(10px, 1.6vh, 20px) * var(--fit));
-  padding-top: calc(clamp(9px, 1.5vh, 18px) * var(--fit));
-  border-top: 1px solid var(--line);
+  min-height: 0;
+  min-width: 0;
+  padding-right: clamp(14px, 1.5vw, 28px);
 }
 
-.block__head--diet {
-  justify-content: flex-start;
+.block__head--diet,
+.block__head--dishes {
+  justify-content: space-between;
+  margin-bottom: calc(var(--head-mb) * 0.55);
 }
 
 .legend {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: calc(clamp(10px, 1vw, 18px) * var(--fit));
-  margin-left: auto;
+  gap: calc(clamp(4px, 0.5vh, 8px) * var(--fit)) calc(clamp(10px, 1vw, 18px) * var(--fit));
+  margin: 0 0 calc(var(--head-mb) * 0.7);
   font-family: var(--sans);
   font-size: var(--s-label);
   font-weight: 650;
@@ -1006,10 +1021,6 @@ body {
   width: 1.12em;
   height: 1.12em;
   color: var(--accent);
-}
-
-.block__head--diet .count {
-  margin-left: calc(clamp(8px, 0.9vw, 16px) * var(--fit));
 }
 
 .timeline {
@@ -1293,6 +1304,11 @@ body {
   white-space: nowrap;
 }
 
+/* Cuando el hueco entre dos eventos es muy estrecho, el marcador se queda en línea */
+.now.is-compact .now__label {
+  display: none;
+}
+
 .now__line {
   position: relative;
   flex: 1;
@@ -1390,6 +1406,124 @@ body {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Platillos: menú completo del día (sin hora), con su propio --fit-dish      */
+/* -------------------------------------------------------------------------- */
+
+.block--dishes {
+  --fit-dish: 1;
+  /* Solo su propio factor: los platillos no se encogen porque haya más pendientes o metas */
+  --dish-scale: var(--fit-dish);
+  --s-dish-name: max(15px, calc(clamp(21px, 2.9vh, 34px) * var(--dish-scale)));
+  --s-dish-detail: max(11.5px, calc(clamp(13px, 1.55vh, 17.5px) * var(--dish-scale)));
+  --dish-pad: calc(clamp(6px, 1.05vh, 13px) * var(--dish-scale));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding-left: clamp(14px, 1.5vw, 28px);
+  border-left: 1px solid var(--line);
+}
+
+.dishes {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(clamp(12px, 1.4vw, 24px) * var(--dish-scale));
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+
+/* Con uno o dos platillos no hace falta estirar filas: se centran en su columna */
+.dishes[data-count="1"],
+.dishes[data-count="2"] {
+  grid-auto-rows: auto;
+  align-content: center;
+}
+
+.dish {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.42em;
+  align-items: start;
+  align-content: center;
+  min-width: 0;
+  padding: var(--dish-pad) 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--s-dish-name);
+}
+
+.dish__mark {
+  width: 0.62em;
+  height: 0.62em;
+  margin-top: 0.2em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  color: transparent;
+}
+
+.dish__mark svg {
+  width: 68%;
+  height: 68%;
+}
+
+.dish__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(clamp(2px, 0.5vh, 6px) * var(--dish-scale));
+}
+
+.dish__name {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1em;
+  line-height: 1.02;
+  letter-spacing: -0.005em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.dish__detail {
+  margin: 0;
+  font-family: var(--sans);
+  font-weight: 450;
+  font-size: var(--s-dish-detail);
+  line-height: 1.34;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.dish.is-done .dish__mark {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.dish.is-done .dish__name {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 0.06em;
+  text-decoration-color: rgba(177, 170, 156, 0.7);
+}
+
+.dish.is-done .dish__detail {
+  opacity: 0.55;
+}
+
+.dishes .empty {
+  grid-column: 1 / -1;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Botón de recarga (oculto hasta hover)                                      */
 /* -------------------------------------------------------------------------- */
 
@@ -1462,12 +1596,6 @@ body {
   border-top: 1px solid var(--line);
 }
 
-.stage.is-dense .meals--untimed {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: calc(clamp(14px, 1.4vw, 26px) * var(--fit-meal));
-}
-
 /* En modo denso se comprime el aire antes que el tamaño de las letras */
 .stage.is-dense .block__head {
   margin-bottom: calc(var(--head-mb) * 0.65);
@@ -1532,7 +1660,7 @@ body {
   padding: calc(var(--row-pad-meal) * 0.35) 0;
 }
 
-.stage.is-dense .block--diet {
+.stage.is-dense .agenda {
   margin-top: calc(clamp(5px, 0.8vh, 10px) * var(--fit));
   padding-top: calc(clamp(5px, 0.8vh, 10px) * var(--fit));
 }

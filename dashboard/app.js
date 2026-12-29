@@ -14,7 +14,8 @@
   const FIT_STEP = 0.03;
   const FIT_PEND_MIN = 0.55; // suelo del ajuste local de pendientes (las letras tienen su propio suelo)
   const FIT_META_MIN = 0.6; // suelo del ajuste local de metas
-  const FIT_MEAL_MIN = 0.6; // suelo de la emergencia local de comidas (solo si >6 comidas o similar)
+  const FIT_MEAL_MIN = 0.6; // suelo del ajuste local de Horario (eventos con hora)
+  const FIT_DISH_MIN = 0.55; // suelo del ajuste local de Platillos (menú sin hora)
   const OVERFLOW_TOLERANCE = 2.5; // px de holgura por redondeos de línea (invisible, sin recorte)
   const RING_R = 51;
   const RING_C = 2 * Math.PI * RING_R;
@@ -56,15 +57,18 @@
     '.block--pending',
     '.pending',
     '.block--routine',
+    '.agenda',
     '.block--diet',
     '.timeline',
     '.meals--timed',
     '.untimed',
     '.meals--untimed',
+    '.block--dishes',
+    '.dishes',
   ];
   // Las listas no admiten ni un píxel de desborde: si una fila se sale, el
   // marcador "ahora" o el bloque siguiente quedarían pisados.
-  const STRICT_SELECTORS = new Set(['.pending', '.meals--timed', '.meals--untimed']);
+  const STRICT_SELECTORS = new Set(['.pending', '.meals--timed', '.meals--untimed', '.dishes']);
 
   const state = {
     data: null,
@@ -82,6 +86,7 @@
     pendFit: 1,
     metaFit: 1,
     mealFit: 1,
+    dishFit: 1,
     split: false,
     dense: false,
     overflow: 0,
@@ -114,6 +119,9 @@
     dietList: document.getElementById('diet-list'),
     untimedWrap: document.getElementById('untimed-wrap'),
     dietUntimed: document.getElementById('diet-untimed'),
+    dishesBlock: document.querySelector('.block--dishes'),
+    dishesList: document.getElementById('dishes-list'),
+    dishesCount: document.getElementById('dishes-count'),
     reload: document.getElementById('reload'),
   };
 
@@ -417,39 +425,66 @@
     return li;
   }
 
+  function buildDish(item) {
+    const li = el('li', `dish${item.hecho ? ' is-done' : ''}`);
+    const mark = el('span', 'dish__mark');
+    mark.append(icon('i-check'));
+    const body = el('div', 'dish__body');
+    body.append(el('h3', 'dish__name', item.comida));
+    if (item.detalle) body.append(el('p', 'dish__detail', item.detalle));
+    li.append(mark, body);
+    return li;
+  }
+
+  // Alimentación en dos secciones:
+  //   Horario  -> elementos con hora (cualquier tipo) + mascotas sin hora ("Sin hora fija")
+  //   Platillos -> comidas de persona sin hora, completas y como menú del día
   function renderDiet(data) {
     els.dietList.replaceChildren();
     els.dietUntimed.replaceChildren();
+    els.dishesList.replaceChildren();
 
     const timed = data.dieta.filter((d) => d.hora);
-    const untimed = data.dieta.filter((d) => !d.hora);
-    const done = data.dieta.filter((d) => d.hecho).length;
-    els.dietCount.textContent = data.dieta.length ? `${done} de ${data.dieta.length} hechas` : '';
+    const untimedPets = data.dieta.filter((d) => !d.hora && d.tipo === 'mascotas');
+    const dishes = data.dieta.filter((d) => !d.hora && d.tipo !== 'mascotas');
 
-    if (!data.dieta.length) {
-      els.dietList.append(el('li', 'empty', 'Sin comidas registradas'));
+    // --- Horario ---
+    const horarioDone = timed.filter((d) => d.hecho).length + untimedPets.filter((d) => d.hecho).length;
+    const horarioTotal = timed.length + untimedPets.length;
+    els.dietCount.textContent = horarioTotal ? `${horarioDone} / ${horarioTotal}` : '';
+
+    if (!horarioTotal) {
+      els.dietList.append(el('li', 'empty', 'Sin eventos con hora'));
       els.timelineTimed.hidden = false;
       els.untimedWrap.hidden = true;
-      return;
-    }
-
-    if (timed.length) {
-      const frag = document.createDocumentFragment();
-      timed.forEach((item) => frag.append(buildMeal(item)));
-      els.dietList.append(frag);
     } else {
-      els.dietList.append(el('li', 'empty', 'Sin comidas con hora fija'));
+      if (timed.length) {
+        const frag = document.createDocumentFragment();
+        timed.forEach((item) => frag.append(buildMeal(item)));
+        els.dietList.append(frag);
+      }
+      if (untimedPets.length) {
+        const frag = document.createDocumentFragment();
+        untimedPets.forEach((item) => frag.append(buildMeal(item)));
+        els.dietUntimed.append(frag);
+      }
+      // Si solo hay mascotas sin hora, el bloque de carriles no ocupa espacio.
+      els.timelineTimed.hidden = timed.length === 0;
+      els.untimedWrap.hidden = untimedPets.length === 0;
     }
 
-    if (untimed.length) {
+    // --- Platillos ---
+    const dishesDone = dishes.filter((d) => d.hecho).length;
+    els.dishesList.dataset.count = String(dishes.length);
+    els.dishesCount.textContent = dishes.length ? `${dishesDone} / ${dishes.length}` : '';
+
+    if (!dishes.length) {
+      els.dishesList.append(el('li', 'empty', 'Sin platillos para hoy'));
+    } else {
       const frag = document.createDocumentFragment();
-      untimed.forEach((item) => frag.append(buildMeal(item)));
-      els.dietUntimed.append(frag);
+      dishes.forEach((item) => frag.append(buildDish(item)));
+      els.dishesList.append(frag);
     }
-
-    // Si solo hay comidas sin hora, el bloque de carriles no ocupa espacio.
-    els.timelineTimed.hidden = timed.length === 0 && untimed.length > 0;
-    els.untimedWrap.hidden = untimed.length === 0;
   }
 
   function renderData() {
@@ -483,6 +518,9 @@
     els.untimedWrap.hidden = true;
     els.dietUntimed.replaceChildren();
     els.dietList.replaceChildren(el('li', 'empty', 'Esperando conexión con el servidor…'));
+    els.dishesCount.textContent = '';
+    els.dishesList.dataset.count = '0';
+    els.dishesList.replaceChildren(el('li', 'empty', 'Esperando conexión con el servidor…'));
     els.nowMarker.classList.remove('is-visible');
     els.nowMarker.style.removeProperty('top');
     els.stage.classList.remove('is-measuring');
@@ -615,20 +653,25 @@
     const topSlot = els.slotTop.getBoundingClientRect().height;
     const bottomSlot = els.slotBottom.getBoundingClientRect().height;
     let y;
+    let compact = false;
     if (idx === -1) {
-      // Después de la última comida: en la franja inferior reservada.
+      // Después del último evento: en la franja inferior reservada.
       y = wrapRect.height - bottomSlot / 2;
     } else if (idx === 0) {
-      // Antes de la primera comida: en la franja superior reservada.
+      // Antes del primer evento: en la franja superior reservada.
       y = topSlot / 2;
     } else {
-      // Entre dos comidas: en el punto medio del hueco.
+      // Entre dos eventos: en el punto medio del hueco. Si el hueco es más
+      // estrecho que la píldora, se muestra solo la línea para no tapar texto.
+      const gap = rects[idx].top - rects[idx - 1].bottom;
+      compact = gap < 22;
       y = (rects[idx - 1].bottom + rects[idx].top) / 2 - wrapRect.top;
       const minY = topSlot;
       const maxY = Math.max(minY, wrapRect.height - bottomSlot);
       y = Math.min(maxY, Math.max(minY, y));
     }
     els.nowMarker.style.top = `${y}px`;
+    els.nowMarker.classList.toggle('is-compact', compact);
     els.nowMarker.classList.add('is-visible');
   }
 
@@ -668,9 +711,14 @@
   function applyMealFit(fit) {
     state.mealFit = fit;
     els.dietBlock.style.setProperty('--fit-meal', fit.toFixed(3));
-    // Solo si las comidas necesitan su propia emergencia se permite que el modo
-    // denso las compacte; con las 6 comidas fijas nunca se activa.
+    // Solo si el Horario necesita su propia emergencia se permite que el modo
+    // denso compacte sus filas; con los eventos habituales nunca se activa.
     els.dietBlock.classList.toggle('is-tight', fit < 0.999);
+  }
+
+  function applyDishFit(fit) {
+    state.dishFit = fit;
+    els.dishesBlock.style.setProperty('--fit-dish', fit.toFixed(3));
   }
 
   function excessOf(node, tolerance) {
@@ -704,7 +752,7 @@
     return Math.max(excessOf(els.goalBody, 0.25), excessOf(els.metaBlock, 1));
   }
 
-  // Desborde del timeline de comidas.
+  // Desborde del timeline de Horario (eventos con hora + mascotas sin hora).
   function mealExcess() {
     return Math.max(
       excessOf(els.dietList, 0.25),
@@ -712,6 +760,11 @@
       excessOf(els.timeline, 1),
       excessOf(els.dietBlock, 1)
     );
+  }
+
+  // Desborde de la sección de Platillos (menú sin hora).
+  function dishExcess() {
+    return Math.max(excessOf(els.dishesList, 0.25), excessOf(els.dishesBlock, 1));
   }
 
   // Ajuste local de pendientes y metas. No toca nada fuera de la columna izquierda.
@@ -759,14 +812,24 @@
     state.split = split;
   }
 
-  // Ajuste local de las comidas: solo se activa si el timeline no cabe por sí
-  // mismo (por ejemplo, si algún día se editan y pasan de seis).
+  // Ajuste local de Horario: solo se activa si su timeline no cabe por sí mismo
+  // (por ejemplo, si se añaden más eventos con hora de los habituales).
   function fitLocalMeals() {
     let mealFit = 1;
     applyMealFit(mealFit);
     while (mealExcess() > 0 && mealFit > FIT_MEAL_MIN + 1e-6) {
       mealFit = Math.max(FIT_MEAL_MIN, round3(mealFit - 0.04));
       applyMealFit(mealFit);
+    }
+  }
+
+  // Ajuste local de Platillos: su propio factor, sin tocar Horario ni el resto.
+  function fitLocalDishes() {
+    let dishFit = 1;
+    applyDishFit(dishFit);
+    while (dishExcess() > 0 && dishFit > FIT_DISH_MIN + 1e-6) {
+      dishFit = Math.max(FIT_DISH_MIN, round3(dishFit - 0.04));
+      applyDishFit(dishFit);
     }
   }
 
@@ -779,6 +842,7 @@
     applyPendFit(1);
     applyMetaFit(1);
     applyMealFit(1);
+    applyDishFit(1);
   }
 
   // Garantiza que todo el contenido quepa en la pantalla. Primero adapta la
@@ -793,6 +857,7 @@
 
     fitLocalLeft();
     fitLocalMeals();
+    fitLocalDishes();
 
     let overflow = measureOverflow();
     if (overflow > 0) {
@@ -804,15 +869,17 @@
       applyMetaFit(1);
       fitLocalLeft();
       fitLocalMeals();
+      fitLocalDishes();
       overflow = measureOverflow();
 
       let fit = 1;
       while (overflow > 0 && fit > FIT_MIN_DENSE + 1e-6) {
         fit = Math.max(FIT_MIN_DENSE, round3(fit - FIT_STEP));
         applyFit(fit);
-        // Al liberar espacio (cabecera/rutina más compactas), las comidas
-        // recuperan su tamaño si ya no lo necesitan.
+        // Al liberar espacio (cabecera/rutina más compactas), Horario y
+        // Platillos recuperan su tamaño si ya no lo necesitan.
         fitLocalMeals();
+        fitLocalDishes();
         overflow = measureOverflow();
       }
     }
