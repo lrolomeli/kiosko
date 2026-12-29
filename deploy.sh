@@ -25,9 +25,12 @@ Comandos:
   token             Imprime el token de acceso del panel (ADMIN_TOKEN).
   help              Muestra esta ayuda.
 
-URLs locales (solo 127.0.0.1):
-  Dashboard / kiosko:  http://127.0.0.1:8088/
-  Panel de config:     http://127.0.0.1:8791/   <- apunta aquí el túnel de Cloudflare
+URLs (por defecto escuchan en 0.0.0.0, accesibles desde la LAN):
+  Dashboard / kiosko:  http://127.0.0.1:8088/  ·  http://<IP-del-equipo>:8088/
+  Panel de config:     http://127.0.0.1:8791/  ·  http://<IP-del-equipo>:8791/
+                       <- el túnel de Cloudflare apunta a http://127.0.0.1:8791
+
+KIOSK_BIND y ADMIN_BIND en .env permiten volver a 127.0.0.1 (solo local).
 EOF
 }
 
@@ -58,7 +61,34 @@ generate_token() {
   fi
 }
 
+is_auth_off() {
+  case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
+    off | 0 | false | no | disabled) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_loopback() {
+  case "$1" in
+    127.0.0.1 | localhost | ::1) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+lan_ip() {
+  local ip=""
+  if command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }}')" || true
+  fi
+  if [[ -z "$ip" ]] && command -v hostname >/dev/null 2>&1; then
+    ip="$(hostname -I 2>/dev/null | awk '{print $1}')" || true
+  fi
+  printf '%s' "$ip"
+}
+
 ensure_env() {
+  local admin_bind
+  AUTH_BIND_PROTECTED=0
   if [[ ! -f .env ]]; then
     if [[ -f .env.example ]]; then
       cp .env.example .env
@@ -69,9 +99,20 @@ ensure_env() {
   fi
 
   [[ -n "$(env_get TZ)" ]] || env_set TZ "America/Mexico_City"
+  [[ -n "$(env_get KIOSK_BIND)" ]] || env_set KIOSK_BIND "0.0.0.0"
+  [[ -n "$(env_get ADMIN_BIND)" ]] || env_set ADMIN_BIND "0.0.0.0"
   [[ -n "$(env_get KIOSK_PORT)" ]] || env_set KIOSK_PORT "8088"
   [[ -n "$(env_get ADMIN_PORT)" ]] || env_set ADMIN_PORT "8791"
   [[ -n "$(env_get ADMIN_AUTH)" ]] || env_set ADMIN_AUTH "on"
+
+  # Salvaguarda: sin token, el panel no debe quedar abierto en la LAN.
+  if is_auth_off "$(env_get ADMIN_AUTH)"; then
+    admin_bind="$(env_get ADMIN_BIND)"
+    if ! is_loopback "$admin_bind"; then
+      env_set ADMIN_BIND "127.0.0.1"
+      AUTH_BIND_PROTECTED=1
+    fi
+  fi
 
   if [[ -z "$(env_get ADMIN_TOKEN)" ]]; then
     NEW_TOKEN="$(generate_token)"
@@ -82,6 +123,37 @@ ensure_env() {
   env_set HOST_UID "$(id -u)"
   env_set HOST_GID "$(id -g)"
   chmod 600 .env 2>/dev/null || true
+}
+
+# URLs locales y, si el servicio escucha fuera de loopback, URLs de la LAN.
+print_endpoints() {
+  local kiosk_port="$1" admin_port="$2" kiosk_bind="$3" admin_bind="$4"
+  local ip
+  ip="$(lan_ip)"
+  echo "  Dashboard:                 http://127.0.0.1:${kiosk_port}/"
+  echo "  Panel:                     http://127.0.0.1:${admin_port}/"
+  if [[ -n "$ip" ]]; then
+    if ! is_loopback "$kiosk_bind"; then
+      echo "  Dashboard (LAN):           http://${ip}:${kiosk_port}/"
+    fi
+    if ! is_loopback "$admin_bind"; then
+      echo "  Panel (LAN):               http://${ip}:${admin_port}/"
+    fi
+  fi
+}
+
+print_auth_note() {
+  local auth="$1"
+  if is_auth_off "$auth"; then
+    echo "  Autenticación del panel:   desactivada (ADMIN_AUTH=off); el panel queda solo en 127.0.0.1"
+  else
+    echo "  Token del panel:           $(env_get ADMIN_TOKEN)"
+    echo "                             (ADMIN_TOKEN en .env; ./deploy.sh token lo muestra)"
+  fi
+  if [[ "${AUTH_BIND_PROTECTED:-0}" == "1" ]]; then
+    echo
+    info "ADMIN_AUTH=off con ADMIN_BIND abierto: se forzó ADMIN_BIND=127.0.0.1 por seguridad."
+  fi
 }
 
 # --------------------------------------------------------------------------- #
@@ -126,11 +198,12 @@ cmd_up() {
   [[ -f data/data.json ]] || fail "No existe data/data.json. Restaura el archivo antes de desplegar."
   ensure_env
 
-  local kiosk_port admin_port auth token
+  local kiosk_port admin_port kiosk_bind admin_bind auth
   kiosk_port="$(env_get KIOSK_PORT)"
   admin_port="$(env_get ADMIN_PORT)"
+  kiosk_bind="$(env_get KIOSK_BIND)"
+  admin_bind="$(env_get ADMIN_BIND)"
   auth="$(env_get ADMIN_AUTH)"
-  token="$(env_get ADMIN_TOKEN)"
 
   info "Construyendo y levantando contenedores…"
   "${COMPOSE[@]}" up -d --build --remove-orphans
@@ -153,15 +226,9 @@ cmd_up() {
 
   echo
   ok "Kiosko desplegado."
-  echo "  Dashboard (kiosco local):  http://127.0.0.1:${kiosk_port}/"
-  echo "  Panel de configuración:    http://127.0.0.1:${admin_port}/"
+  print_endpoints "$kiosk_port" "$admin_port" "$kiosk_bind" "$admin_bind"
   echo "  Túnel de Cloudflare:       apunta a http://127.0.0.1:${admin_port}"
-  if [[ "$auth" == "off" || "$auth" == "0" || "$auth" == "false" ]]; then
-    echo "  Autenticación del panel:   desactivada (ADMIN_AUTH=off)"
-  else
-    echo "  Token del panel:           ${token}"
-    echo "                             (ADMIN_TOKEN en .env; ./deploy.sh token lo muestra)"
-  fi
+  print_auth_note "$auth"
   if [[ -n "$NEW_TOKEN" ]]; then
     echo
     info "Se generó un token nuevo en .env (permisos 600)."
@@ -170,7 +237,6 @@ cmd_up() {
 
 cmd_update() {
   need_docker
-  ensure_env
   info "Reconstruyendo imágenes…"
   "${COMPOSE[@]}" build --pull
   cmd_up_after_build
@@ -178,9 +244,12 @@ cmd_update() {
 
 cmd_up_after_build() {
   ensure_env
-  local kiosk_port admin_port
+  local kiosk_port admin_port kiosk_bind admin_bind auth
   kiosk_port="$(env_get KIOSK_PORT)"
   admin_port="$(env_get ADMIN_PORT)"
+  kiosk_bind="$(env_get KIOSK_BIND)"
+  admin_bind="$(env_get ADMIN_BIND)"
+  auth="$(env_get ADMIN_AUTH)"
   info "Reiniciando servicios…"
   "${COMPOSE[@]}" up -d --remove-orphans
   local i web_ok=0 api_ok=0
@@ -197,8 +266,8 @@ cmd_up_after_build() {
     fail "Los servicios no respondieron tras la actualización. Revisa: ./deploy.sh logs"
   fi
   ok "Kiosko actualizado."
-  echo "  Dashboard: http://127.0.0.1:${kiosk_port}/"
-  echo "  Panel:     http://127.0.0.1:${admin_port}/"
+  print_endpoints "$kiosk_port" "$admin_port" "$kiosk_bind" "$admin_bind"
+  print_auth_note "$auth"
 }
 
 cmd_down() {
@@ -215,9 +284,12 @@ cmd_logs() {
 cmd_status() {
   need_docker
   ensure_env
-  local kiosk_port admin_port
+  local kiosk_port admin_port kiosk_bind admin_bind ip
   kiosk_port="$(env_get KIOSK_PORT)"
   admin_port="$(env_get ADMIN_PORT)"
+  kiosk_bind="$(env_get KIOSK_BIND)"
+  admin_bind="$(env_get ADMIN_BIND)"
+  ip="$(lan_ip)"
   "${COMPOSE[@]}" ps
   echo
   if http_ok "http://127.0.0.1:${kiosk_port}/data.json"; then
@@ -229,6 +301,26 @@ cmd_status() {
     ok "Panel respondiendo en http://127.0.0.1:${admin_port}/"
   else
     echo "✗ Panel sin respuesta en http://127.0.0.1:${admin_port}/"
+  fi
+  if [[ -n "$ip" ]]; then
+    if ! is_loopback "$kiosk_bind"; then
+      if http_ok "http://${ip}:${kiosk_port}/data.json"; then
+        ok "Dashboard accesible en la LAN: http://${ip}:${kiosk_port}/"
+      else
+        echo "✗ Dashboard sin respuesta en la LAN (http://${ip}:${kiosk_port}/); revisa el firewall"
+      fi
+    fi
+    if ! is_loopback "$admin_bind"; then
+      if http_ok "http://${ip}:${admin_port}/healthz"; then
+        ok "Panel accesible en la LAN: http://${ip}:${admin_port}/"
+      else
+        echo "✗ Panel sin respuesta en la LAN (http://${ip}:${admin_port}/); revisa el firewall"
+      fi
+    fi
+  fi
+  if [[ "${AUTH_BIND_PROTECTED:-0}" == "1" ]]; then
+    echo
+    info "ADMIN_AUTH=off con ADMIN_BIND abierto: se forzó ADMIN_BIND=127.0.0.1 por seguridad."
   fi
 }
 

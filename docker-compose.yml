@@ -1,6 +1,7 @@
-# Kiosko: dashboard local (8088) + panel de configuración (8791).
-# Ambos puertos se publican solo en 127.0.0.1; el panel se expone con tu túnel de Cloudflare.
-# Las etiquetas :z de los volúmenes permiten escribir con SELinux activo (Rocky Linux).
+# Kiosko: dashboard (8088) + panel de configuración (8791).
+# Por defecto ambos escuchan en 0.0.0.0 (accesibles desde la LAN). Usa KIOSK_BIND y
+# ADMIN_BIND en .env para limitarlos a 127.0.0.1. El panel se expone además con tu
+# túnel de Cloudflare. Las etiquetas :z permiten escribir con SELinux activo (Rocky Linux).
 
 services:
   api:
@@ -20,7 +21,7 @@ services:
       - ./data:/data:z
       - ./admin:/admin:ro,z
     ports:
-      - "127.0.0.1:${ADMIN_PORT:-8791}:8000"
+      - "${ADMIN_BIND:-0.0.0.0}:${ADMIN_PORT:-8791}:8000"
     healthcheck:
       test:
         [
@@ -46,7 +47,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${KIOSK_PORT:-8088}:80"
+      - "${KIOSK_BIND:-0.0.0.0}:${KIOSK_PORT:-8088}:80"
     volumes:
       - ./dashboard:/usr/share/nginx/html:ro,z
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,z

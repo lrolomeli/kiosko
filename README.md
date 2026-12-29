@@ -2,8 +2,8 @@
 
 Dashboard personal para un monitor 1080p (16:9) en modo kiosco, con un panel de configuración aparte. Todo corre en local con Docker: HTML, CSS y JavaScript puro, sin frameworks ni peticiones externas.
 
-- **Dashboard** (`http://127.0.0.1:8088/`): solo lectura y **siempre en una sola pantalla, sin scroll**. Diseño propio «Editorial Nocturno»: reloj 24 h, fecha en español, enfoque del día, pendientes, meta activa en un anillo orbital, rutina del día y alimentación como una ruta de dos carriles (personas y mascotas). Se ajusta solo para que todo el contenido quepa.
-- **Panel de configuración** (`http://127.0.0.1:8791/`): edita todos los campos de `data.json` desde el navegador, pensado para móvil y escritorio. Tú lo publicas con un túnel de Cloudflare Zero Trust.
+- **Dashboard** (`http://127.0.0.1:8088/` en el mini PC · `http://<IP-del-miniPC>:8088/` en la LAN): solo lectura y **siempre en una sola pantalla, sin scroll**. Diseño propio «Editorial Nocturno»: reloj 24 h, fecha en español, enfoque del día, pendientes, meta activa en un anillo orbital, rutina del día y alimentación como una ruta de dos carriles (personas y mascotas). Se ajusta solo para que todo el contenido quepa.
+- **Panel de configuración** (`http://127.0.0.1:8791/` · `http://<IP-del-miniPC>:8791/` en la LAN): edita todos los campos de `data.json` desde el navegador, pensado para móvil y escritorio. En la LAN pide el token; además lo puedes publicar con un túnel de Cloudflare Zero Trust.
 - **Fuente de verdad**: `data/data.json`. Las escrituras son atómicas y dejan una copia en `data/data.json.bak`.
 
 ## Estructura
@@ -35,10 +35,10 @@ En Rocky Linux, instala Docker desde el repositorio oficial de Docker para RHEL/
 sudo systemctl enable --now docker
 ```
 
-No hace falta tocar SELinux ni firewalld:
+SELinux y red:
 
-- Los volúmenes llevan la etiqueta `:z`, así que funcionan con SELinux en modo enforcing.
-- Ambos puertos se publican solo en `127.0.0.1`; no quedan expuestos a la LAN ni hay que abrir nada en firewalld.
+- Los volúmenes llevan la etiqueta `:z`, así que funcionan con SELinux en modo enforcing sin tocar nada.
+- Por defecto ambos servicios escuchan en `0.0.0.0` para que se puedan abrir desde la LAN. Si `firewalld` está activo y no se alcanzan desde otro equipo, hay que abrir los puertos (ver [Acceso desde la LAN](#acceso-desde-la-lan)).
 
 ## Despliegue rápido
 
@@ -58,12 +58,40 @@ Variables de `.env`:
 | Variable | Por defecto | Uso |
 |---|---|---|
 | `TZ` | `America/Mexico_City` | Zona horaria para la fecha del kiosko y el reinicio diario de comidas. |
-| `KIOSK_PORT` | `8088` | Puerto local del dashboard (`127.0.0.1`). |
-| `ADMIN_PORT` | `8791` | Puerto local del panel (`127.0.0.1`). Puerto poco común para tu túnel. |
-| `ADMIN_AUTH` | `on` | `on` pide token; `off` desactívalo solo si Cloudflare Access ya protege el dominio. |
+| `KIOSK_BIND` | `0.0.0.0` | Dirección de escucha del dashboard: `0.0.0.0` = LAN, `127.0.0.1` = solo local. |
+| `ADMIN_BIND` | `0.0.0.0` | Dirección de escucha del panel: `0.0.0.0` = LAN, `127.0.0.1` = solo local. |
+| `KIOSK_PORT` | `8088` | Puerto del dashboard. |
+| `ADMIN_PORT` | `8791` | Puerto del panel (poco común, también para tu túnel). |
+| `ADMIN_AUTH` | `on` | `on` pide token (obligatorio con el panel en LAN); `off` lo desactiva y `deploy.sh` fuerza `ADMIN_BIND=127.0.0.1`. |
 | `ADMIN_TOKEN` | generado | Token de acceso al panel. |
 
-Si cambias `.env`, aplica con `./deploy.sh` (o `docker compose up -d`).
+Si cambias `.env`, aplica con `./deploy.sh` (o `docker compose up -d`). `deploy.sh` añade las claves nuevas que falten si vienes de una versión anterior.
+
+## Acceso desde la LAN
+
+Con la configuración por defecto ambos servicios escuchan en `0.0.0.0`, así que se abren desde cualquier equipo de tu red:
+
+- **Dashboard:** `http://<IP-del-miniPC>:8088/` (solo lectura, sin login).
+- **Panel:** `http://<IP-del-miniPC>:8791/` (pide el token del panel mientras `ADMIN_AUTH=on`).
+
+`./deploy.sh` detecta la IP de red del equipo y muestra las URLs locales y de LAN al terminar; `./deploy.sh status` comprueba también que respondan por la IP de LAN. Para ver la IP a mano:
+
+```bash
+ip -4 route get 1.1.1.1 | awk '{for (i = 1; i <= NF; i++) if ($i == "src") print $(i + 1)}'
+```
+
+- Reserva esa IP por DHCP en tu router (o usa el nombre del equipo) para que la URL no cambie.
+- Para limitar un servicio al propio equipo, pon `KIOSK_BIND=127.0.0.1` o `ADMIN_BIND=127.0.0.1` en `.env` y ejecuta `./deploy.sh`.
+- **`firewalld` en Rocky Linux:** Docker suele insertar sus propias reglas de iptables y saltarse `firewalld`, pero si desde otro equipo no responde, abre los puertos:
+
+  ```bash
+  sudo firewall-cmd --permanent --add-port=8088/tcp
+  sudo firewall-cmd --permanent --add-port=8791/tcp
+  sudo firewall-cmd --reload
+  ```
+
+- El kiosco local (`scripts/kiosk.sh`) sigue usando `http://127.0.0.1:8088/`; el túnel de Cloudflare sigue apuntando a `http://127.0.0.1:8791`.
+- En la LAN el panel viaja por HTTP sin cifrar: úsalo con `ADMIN_AUTH=on` y reserva el acceso remoto para el túnel con Cloudflare Access.
 
 ## Cloudflare Zero Trust Tunnel
 
@@ -84,9 +112,9 @@ cloudflared tunnel run <nombre-del-túnel>
 ```
 
 - Crea una aplicación en **Access → Applications** para `kiosko.tudominio.com` con la política que quieras (correo, Google, etc.).
-- Con Cloudflare Access delante puedes dejar `ADMIN_AUTH=on` (doble login) o poner `ADMIN_AUTH=off` para que solo Access pida credenciales.
+- Con Cloudflare Access delante puedes dejar `ADMIN_AUTH=on` (doble login) o poner `ADMIN_AUTH=off` para que solo Access pida credenciales. Con `ADMIN_AUTH=off`, `deploy.sh` fuerza `ADMIN_BIND=127.0.0.1`: el panel deja de estar en la LAN y solo queda accesible por el túnel.
 - Si en lugar de en el host corres `cloudflared` como contenedor, usa `network_mode: host` para que pueda alcanzar `127.0.0.1:8791`.
-- No publiques el puerto `8088`: es solo para el navegador local del mini PC.
+- El dashboard (`8088`) no hace falta exponerlo por el túnel; para remoto está el panel.
 
 ## Panel de configuración
 
@@ -206,6 +234,7 @@ cp data/data.json.bak data/data.json            # volver a la versión anterior
 
 ## Notas de seguridad
 
-- `8088` y `8791` escuchan solo en `127.0.0.1`; desde la LAN no son accesibles.
-- El panel tiene autenticación propia por token; si lo expones con Cloudflare, añade además una política de Access.
+- El dashboard (`8088`) es de solo lectura y está pensado para la red local; no tiene login.
+- El panel (`8791`) pide token siempre que `ADMIN_AUTH=on` (por defecto). Si lo desactivas, `deploy.sh` fuerza `ADMIN_BIND=127.0.0.1` para que no quede abierto en la LAN.
+- En la LAN el panel viaja por HTTP sin cifrar; para acceso fuera de casa usa el túnel con Cloudflare Access y añade una política de Access a la aplicación.
 - El token del panel se guarda en `.env` con permisos 600 y nunca se sirve al navegador.
